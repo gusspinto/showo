@@ -13,6 +13,17 @@ import { getAuthUser, getCorsHeaders, checkRateLimit } from '../_shared/rateLimi
    para podermos anexar metadata.user_id, que o whop-webhook
    (payment.succeeded) lê de volta para saber a quem atualizar
    profiles.plan.
+
+   ATUALIZAÇÃO 2026-11-30: a API v2 do Whop (POST /api/v2/checkout_sessions,
+   usada aqui desde sempre) foi retirada pelo Whop a 13/11/2026. Desde
+   então TODAS as tentativas de checkout (31 confirmadas em funnel_events)
+   falhavam com 410 "Whop API v2 was retired", mostrado ao utilizador só
+   como "Erro ao iniciar pagamento. Tenta novamente.", sem indicar a causa
+   real. Ninguém reportou isto porque o erro nunca aparecia nos runtime
+   errors do Vercel (é a edge function do Supabase que falha, não o
+   frontend) nem em lado nenhum visível sem ir aos logs da função. Migrado
+   para a v1 (POST /api/v1/checkout_configurations, variant_id em vez de
+   plan_id), conforme o guia oficial de migração do Whop.
    ══════════════════════════════════════════════════════════════════════════ */
 
 const PLAN_TO_WHOP_PLAN_ID: Record<string, Record<'monthly' | 'annual', string>> = {
@@ -61,14 +72,19 @@ Deno.serve(async (req) => {
       })
     }
 
-    const res = await fetch('https://api.whop.com/api/v2/checkout_sessions', {
+    const res = await fetch('https://api.whop.com/api/v1/checkout_configurations', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
+        // Fixa a versão da API para não partir outra vez sem aviso se o
+        // Whop mudar o formato de resposta por omissão no futuro.
+        'Api-Version-Date': '2026-11-25',
       },
       body: JSON.stringify({
-        plan_id: whopPlanId,
+        // v1 chama-se variant_id, não plan_id (o valor em si, "plan_...",
+        // mantém-se igual, só o nome do campo no payload mudou).
+        variant_id: whopPlanId,
         metadata: { user_id: user.id },
       }),
     })
