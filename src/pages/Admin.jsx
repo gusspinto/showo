@@ -734,6 +734,7 @@ function OverviewTab({ users, projects, aiUsageSummary, funnelSummary, billingSu
   }
   const novoViewed = funnelMap.novo_viewed || 0
   const novoStarted = (funnelMap.novo_manual_started || 0) + (funnelMap.novo_ai_generate_result || 0)
+    + (funnelMap.novo_interview_started || 0) + (funnelMap.novo_analyze_files_started || 0)
   const projectCreated = funnelMap.project_created || 0
 
   // Sinais de retenção/engagement, não são um funil sequencial (cada um

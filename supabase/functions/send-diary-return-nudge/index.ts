@@ -15,9 +15,13 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
    A janela de 7 dias de largura (2 a 9) cobre com folga o intervalo entre
    duas corridas semanais, sem deixar ninguém a meio por sorte do calendário.
 
-   Envia uma única vez por sempre (diary_return_nudge_sent_at), é um
-   empurrão pontual, não uma campanha recorrente, mesmo padrão do
-   send-coach-return-nudge.
+   ATUALIZAÇÃO 2026-12-01: era "uma única vez por sempre", decisão explícita
+   do Gustavo para passar a repetir com um intervalo mínimo
+   (REPEAT_COOLDOWN_DAYS), mesmo padrão do saturday_nudge (6 dias) e do
+   project_activation_nudge. Auditoria desta sessão confirmou que a função
+   nunca esteve partida, só muito restrita: 8 envios desde sempre porque só
+   podia tocar cada pessoa 1x na vida. A regra de nunca repetir enquanto
+   `onboarding_sequence_step` ou outras campanhas se aplicam mantém-se igual.
 
    Modo de teste: { test_user_id } no corpo, mesmo padrão das outras
    sequências de email.
@@ -25,6 +29,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const MIN_DAYS_SINCE_LAST_ENTRY = 2
 const MAX_DAYS_SINCE_LAST_ENTRY = 9
+const REPEAT_COOLDOWN_DAYS = 30
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': 'https://showo.pt',
@@ -182,7 +187,9 @@ Deno.serve(async (req) => {
       try {
         const profile = profileById.get(c.user_id)
         if (!testUserId) {
-          if (!profile || profile.diary_return_nudge_sent_at || profile.diary_return_nudge_opted_out) { skipped++; continue }
+          if (!profile || profile.diary_return_nudge_opted_out) { skipped++; continue }
+          const sentAt = profile.diary_return_nudge_sent_at ? new Date(profile.diary_return_nudge_sent_at) : null
+          if (sentAt && sentAt > new Date(now.getTime() - REPEAT_COOLDOWN_DAYS * 86400000)) { skipped++; continue }
           // Quem está a meio do onboarding já recebe 1 email por dia dessa
           // sequência, mesma regra aplicada às outras campanhas em 2026-10-31.
           if (profile.onboarding_sequence_step != null && profile.onboarding_sequence_step < 14 && !profile.onboarding_opted_out) { skipped++; continue }
