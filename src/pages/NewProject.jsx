@@ -436,6 +436,15 @@ export default function NewProject() {
   /* ── Entrevista guiada ── */
   async function handleInterview() {
     if (!isDescriptionValid(description)) return
+    // Achado em 2026-12-01: "Entrevista guiada" e "Adicionar/Importar
+    // ficheiro" são caminhos reais de criar projeto, atrás de botões
+    // próprios no mesmo ecrã, mas nunca tinham nenhum evento de "começou
+    // a criar" (só generate/manual/description tinham). Isso fazia o
+    // funil mostrar menos gente "a começar" do que gente que realmente
+    // ativava, um número impossível, só porque faltava instrumentar
+    // estes dois caminhos.
+    trackEvent('novo_interview_started')
+    if (user?.id) logFunnelEvent('novo_interview_started')
     if (requireAccount('/novo')) return
     const gate = checkGate('interviewProject')
     if (!gate.allowed) { setGateMsg(gate.message); return }
@@ -484,6 +493,10 @@ export default function NewProject() {
      página de projeto a sério — não um item de "drive". */
   async function handleAnalyzeFiles() {
     if (!files.length) return
+    // Ver comentário em handleInterview (2026-12-01): este caminho também
+    // nunca tinha evento de "começou a criar".
+    trackEvent('novo_analyze_files_started')
+    if (user?.id) logFunnelEvent('novo_analyze_files_started')
     if (requireAccount('/novo')) return
     if (!(await guardProjectCount())) return
     const aiGate = checkGate('createProject')
