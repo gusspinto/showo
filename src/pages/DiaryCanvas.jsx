@@ -109,6 +109,17 @@ export default function DiaryCanvas() {
     const { x, y, scale } = transform.current
     if (worldRef.current)
       worldRef.current.style.transform = `translate(${x}px, ${y}px) scale(${scale})`
+    // Achado pelo Pedro (reunião 09-11): o fundo de pontos (CSS, fixo no
+    // contentor) não acompanhava o pan/zoom do conteúdo (transform do
+    // worldRef), por isso ao arrastar as notas mexiam mas os pontos
+    // ficavam parados, parecendo que o drag "não estava a mexer a sério".
+    // Sincronizar position/size do fundo com o mesmo x/y/scale resolve a
+    // ilusão sem mudar nada na lógica de notas/histórico.
+    if (containerRef.current) {
+      const dotSize = 28 * scale
+      containerRef.current.style.backgroundSize = `${dotSize}px ${dotSize}px`
+      containerRef.current.style.backgroundPosition = `${x}px ${y}px`
+    }
     if (zoomLabelRef.current)
       zoomLabelRef.current.textContent = `${Math.round(scale * 100)}%`
   }
