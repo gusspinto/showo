@@ -250,6 +250,34 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
+    // 988 elegíveis confirmados contra a BD a 2/12, ao corrigir o corte de
+    // 1000 linhas do PostgREST que esta função tinha (nunca paginava).
+    // Acima do que já rebentou noutras funções (546/554, WORKER_RESOURCE_
+    // LIMIT), e esta função nunca teve lock nem limite por corrida, mesmo
+    // padrão de risco já documentado em docs/licoes-aprendidas.md. Lock +
+    // heartbeat + cap, igual ao onboarding e ao ciclo contínuo, antes da
+    // primeira corrida real pós-paginação.
+    if (!testUserId) {
+      const { data: lockAcquired } = await supabase.rpc('try_acquire_function_lock', {
+        p_name: 'send-weekly-checkin',
+        p_stale_minutes: 8,
+      })
+      if (!lockAcquired) {
+        return new Response(JSON.stringify({ ok: true, skipped_reason: 'already_running' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+    }
+
+    try {
+      return await run()
+    } finally {
+      if (!testUserId) await supabase.rpc('release_function_lock', { p_name: 'send-weekly-checkin' })
+    }
+
+    async function run(): Promise<Response> {
+    const MAX_SENT_PER_RUN = 400
+
     const now = new Date()
     const dormantSince = new Date(now.getTime() - DORMANT_DAYS * 86400000)
     const cooldownSince = new Date(now.getTime() - RESEND_COOLDOWN_DAYS * 86400000)
@@ -272,15 +300,31 @@ Deno.serve(async (req) => {
     }
 
     const PROFILE_COLS = 'id, full_name, role, weekly_checkin_email_sent_at, created_at, weekly_checkin_opted_out, weekly_checkin_streak, onboarding_sequence_step, onboarding_opted_out'
-    let profilesQuery = supabase
-      .from('profiles')
-      .select(PROFILE_COLS)
-      .neq('role', 'professor')
-    if (testUserId) profilesQuery = supabase.from('profiles').select(PROFILE_COLS).eq('id', testUserId)
-
-    const { data: profiles, error: profErr } = await profilesQuery
-
-    if (profErr) throw profErr
+    let profiles: Array<Record<string, any>>
+    if (testUserId) {
+      const { data, error } = await supabase.from('profiles').select(PROFILE_COLS).eq('id', testUserId)
+      if (error) throw error
+      profiles = data ?? []
+    } else {
+      // Sem paginação, esta query (1849 perfis candidatos hoje) batia no
+      // corte de 1000 linhas do PostgREST (e no "Max Rows" do projeto,
+      // que ignora em silêncio qualquer .limit() maior, ver docs/licoes-
+      // aprendidas.md), deixando ~800+ perfis nunca avaliados para o
+      // check-in, sem erro nenhum. Paginação explícita com .range() em
+      // loop, mesmo padrão já usado em send-onboarding-sequence.
+      profiles = []
+      for (let page = 0; ; page++) {
+        const { data: chunk, error } = await supabase
+          .from('profiles')
+          .select(PROFILE_COLS)
+          .neq('role', 'professor')
+          .order('created_at', { ascending: true })
+          .range(page * 1000, page * 1000 + 999)
+        if (error) throw error
+        profiles.push(...(chunk ?? []))
+        if (!chunk || chunk.length < 1000) break
+      }
+    }
 
     const dormant = (profiles ?? []).filter(p => {
       if (testUserId) return p.id === testUserId
@@ -299,6 +343,7 @@ Deno.serve(async (req) => {
     const errors: string[] = []
 
     for (const p of dormant) {
+      if (!testUserId && sent >= MAX_SENT_PER_RUN) break
       try {
         // Se entrou desde o último envio, o streak zera — está a começar
         // um novo período de ausência, não a continuar o anterior.
@@ -407,6 +452,7 @@ Deno.serve(async (req) => {
           .update({ weekly_checkin_email_sent_at: now.toISOString(), weekly_checkin_streak: currentStreak + 1 })
           .eq('id', p.id)
         sent++
+        if (!testUserId) await supabase.rpc('touch_function_lock', { p_name: 'send-weekly-checkin' })
       } catch (e) {
         console.error('[send-weekly-checkin] failed for', p.id, e)
         errors.push(String(e))
@@ -416,6 +462,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: errors.length === 0, candidates: dormant.length, sent, errors }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
+    } // fim de run()
   } catch (e) {
     console.error(e)
     return new Response(JSON.stringify({ error: 'Erro interno.' }), { status: 500, headers: corsHeaders })
