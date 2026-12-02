@@ -617,12 +617,16 @@ Deno.serve(async (req) => {
     }
 
     async function run(): Promise<Response> {
-    // 400 (não 150): descoberto 18/11 que 150 chegava para o cron normal mas
-    // não para o dia em que o backlog antigo (step=0, nunca tocado) e quem já
-    // estava a receber normalmente (step>0) competem ao mesmo tempo pelo
-    // limite. 400 fica com margem larga em relação ao crash de 546
-    // (WORKER_RESOURCE_LIMIT) de 12/11, que só aconteceu com 1538 de uma vez.
-    const MAX_SENT_PER_RUN = 400
+    // 800 (subido de 400 a 02/12): confirmado contra a BD que 400 estava a
+    // ser esgotado TODOS os dias desde pelo menos 20/11, com ~376 pessoas
+    // elegíveis a ficar de fora mesmo depois do limite, todos os dias,
+    // sem recuperar. Causa provável: um lote grande de contas antigas
+    // (step NULL, pré-feature) foi inscrito na sequência por volta de
+    // 25/11 (pico de 691 envios nesse dia), subindo a procura real para
+    // ~750-800/dia. 800 ainda fica com margem larga em relação ao crash de
+    // 546 (WORKER_RESOURCE_LIMIT) de 12/11, que só aconteceu com 1538 de
+    // uma vez.
+    const MAX_SENT_PER_RUN = 800
 
     const emailById = new Map<string, string>()
     {
