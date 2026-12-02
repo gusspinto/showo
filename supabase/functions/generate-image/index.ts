@@ -9,9 +9,15 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
    5/mês no Plus, 0 no Grátis, 15 no Pro (ver migração 230, contas de margem
    feitas com o Gustavo). Usa GPT Image (tier baixo), não DALL-E 3, que já
    foi descontinuado pela OpenAI.
+
+   2026-12-02: a OpenAI retirou gpt-image-1-mini (fim de vida a 1/12/2026,
+   confirmado contra a API real, /v1/models já nem lista gpt-image-1 nem
+   gpt-image-1-mini, só a família gpt-image-2). Trocado para gpt-image-2,
+   mesmos níveis de qualidade (low/medium/high), testado ao vivo contra a
+   API real antes de corrigir (devolve imagem e usage.total_tokens).
    ══════════════════════════════════════════════════════════════════════════ */
 
-const OPENAI_IMAGE_PRICE_USD = 0.011 // GPT Image, tier baixo, 1024x1024. Estimativa de mercado, confirmar contra a fatura real da OpenAI depois do primeiro mês de uso.
+const OPENAI_IMAGE_PRICE_USD = 0.011 // Estimativa antiga (gpt-image-1-mini, já retirado). gpt-image-2 devolve sempre usage.total_tokens, por isso este fallback nunca é usado na prática agora, ver nota abaixo.
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req)
@@ -80,7 +86,7 @@ Deno.serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-image-1-mini',
+        model: 'gpt-image-2',
         prompt: safePrompt,
         size: '1024x1024',
         quality: 'low',
@@ -116,7 +122,7 @@ Deno.serve(async (req) => {
     await supabase.from('ai_costs').insert({
       user_id: user.id,
       feature: 'generateImage',
-      model: 'gpt-image-1-mini',
+      model: 'gpt-image-2',
       input_tokens: 0,
       output_tokens: 0,
       cost_usd: costUsd,
