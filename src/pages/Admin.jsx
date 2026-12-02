@@ -1597,7 +1597,7 @@ const USERS_TAB_SORTS = [
   { id: 'noprojects', label: 'Sem projetos' },
   { id: 'name', label: 'Nome (A-Z)' },
   { id: 'active_days', label: 'Mais vindas à plataforma' },
-  { id: 'streak', label: 'Maior streak semanal' },
+  { id: 'streak', label: 'Maior streak semanal de diário' },
   { id: 'tracking', label: 'Mais semanas de acompanhamento' },
   { id: 'entries', label: 'Mais entradas escritas no diário' },
 ]
@@ -1616,9 +1616,19 @@ function UsersTab({ users, projects, onToggleAdmin, onDeleteUser, onChangeRole, 
   // pedido do Gustavo 18/11), agregadas aqui por utilizador a partir dos
   // projetos próprios (fica o máximo de semanas entre os projetos, e a soma
   // das entradas de todos). RLS de project_journal_entries e activity_log
-  // bloqueia o admin num select direto, daí as duas RPCs.
+  // bloqueia o admin num select direto, daí as RPCs.
+  //
+  // "Maior streak semanal" usava profiles.weekly_checkin_streak, que não é
+  // um streak de atividade: sobe a cada email de reativação ignorado e zera
+  // quando a pessoa volta (send-weekly-checkin). Confirmado a 2/12 que os
+  // utilizadores no topo desse ranking eram as contas mais mortas (meses
+  // sem entrar), o oposto do que o nome dava a entender. admin_get_weekly_
+  // activity_streak (migração 283) calcula o streak real: semanas
+  // consecutivas com entrada no diário, mesmo critério do computeWeekStreak
+  // usado no dashboard do próprio utilizador.
   const [activityStats, setActivityStats] = useState(null)
   const [journalStats, setJournalStats] = useState(null)
+  const [weeklyStreakMap, setWeeklyStreakMap] = useState({})
   useEffect(() => {
     let cancelled = false
     supabase.rpc('admin_get_activity_stats', { p_days: 9999 }).then(({ data }) => {
@@ -1629,6 +1639,13 @@ function UsersTab({ users, projects, onToggleAdmin, onDeleteUser, onChangeRole, 
         const map = {}
         ;(data || []).forEach(r => { map[r.project_id] = r })
         setJournalStats(map)
+      }
+    })
+    supabase.rpc('admin_get_weekly_activity_streak').then(({ data }) => {
+      if (!cancelled) {
+        const map = {}
+        ;(data || []).forEach(r => { map[r.user_id] = r.streak_weeks })
+        setWeeklyStreakMap(map)
       }
     })
     return () => { cancelled = true }
@@ -1668,7 +1685,7 @@ function UsersTab({ users, projects, onToggleAdmin, onDeleteUser, onChangeRole, 
     if (sort === 'noprojects') return (projectCount[a.id] || 0) - (projectCount[b.id] || 0)
     if (sort === 'name') return (a.full_name || a.username || '').localeCompare(b.full_name || b.username || '')
     if (sort === 'active_days') return (loginCountMap[b.id] || 0) - (loginCountMap[a.id] || 0)
-    if (sort === 'streak') return (b.weekly_checkin_streak || 0) - (a.weekly_checkin_streak || 0)
+    if (sort === 'streak') return (weeklyStreakMap[b.id] || 0) - (weeklyStreakMap[a.id] || 0)
     if (sort === 'tracking') return (userTracking[b.id] || 0) - (userTracking[a.id] || 0)
     if (sort === 'entries') return (userEntries[b.id]?.total || 0) - (userEntries[a.id]?.total || 0)
     return new Date(b.created_at) - new Date(a.created_at)
@@ -1796,8 +1813,8 @@ function UsersTab({ users, projects, onToggleAdmin, onDeleteUser, onChangeRole, 
                 {sort === 'active_days' && loginCountMap[u.id] > 0 && (
                   <span style={{ fontSize: 10, color: C.yellow }}>{loginCountMap[u.id]} dia{loginCountMap[u.id] > 1 ? 's' : ''} ativo{loginCountMap[u.id] > 1 ? 's' : ''}</span>
                 )}
-                {sort === 'streak' && u.weekly_checkin_streak > 0 && (
-                  <span style={{ fontSize: 10, color: C.yellow }}>streak de {u.weekly_checkin_streak} semana{u.weekly_checkin_streak > 1 ? 's' : ''}</span>
+                {sort === 'streak' && weeklyStreakMap[u.id] > 0 && (
+                  <span style={{ fontSize: 10, color: C.yellow }}>streak de {weeklyStreakMap[u.id]} semana{weeklyStreakMap[u.id] > 1 ? 's' : ''} de diário</span>
                 )}
                 {sort === 'tracking' && userTracking[u.id] > 0 && (
                   <span style={{ fontSize: 10, color: C.yellow }}>{userTracking[u.id]} semana{userTracking[u.id] > 1 ? 's' : ''} de acompanhamento</span>
