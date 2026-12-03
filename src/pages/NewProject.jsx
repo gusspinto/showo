@@ -271,6 +271,9 @@ export default function NewProject() {
   // novo_ai_generate_result vs project_created, faltavam só estes dois.
   const hasTrackedTypingRef = useRef(false)
   const isGeneratingRef = useRef(false)
+  // Guarda handleSubmit (o insert real em projects), não handleGenerate
+  // (que só gera o preenchimento da IA). Ver comentário em handleSubmit.
+  const isSubmittingRef = useRef(false)
   function handleDescriptionChange(value) {
     if (!hasTrackedTypingRef.current && value.trim().length > 0) {
       hasTrackedTypingRef.current = true
@@ -581,8 +584,15 @@ export default function NewProject() {
   /* "Adicionar à Biblioteca" — cria o item leve (ficheiro + nome + descrição)
      de imediato; a IA etiqueta-o por trás (tagLibraryItem). */
   async function handleAddToLibrary() {
+    // Mesma classe de bug do handleSubmit (ver comentário lá): isto insere
+    // diretamente em projects, num loop por ficheiro, e dependia só de
+    // savingToLibrary para desativar o botão, que precisa de um
+    // re-render do React para valer, não fecha a janela de duplo clique
+    // sozinho.
+    if (isSubmittingRef.current) return
     if (!files.length) return
-    if (requireAccount('/novo')) return
+    isSubmittingRef.current = true
+    if (requireAccount('/novo')) { isSubmittingRef.current = false; return }
     // Sem guardProjectCount aqui de propósito — esse limite é do plano
     // para projetos AI-estruturados (entry_kind='full'), não faz sentido
     // aplicá-lo a um upload leve sem IA nenhuma envolvida. Era isto que
@@ -632,6 +642,7 @@ export default function NewProject() {
       setError(err?.message ? `Não foi possível guardar: ${err.message}` : 'Não foi possível guardar. Tenta novamente.')
     } finally {
       setSavingToLibrary(false)
+      isSubmittingRef.current = false
     }
   }
 
@@ -650,11 +661,24 @@ export default function NewProject() {
 
   /* ── Criar ── */
   async function handleSubmit() {
-    if (requireAccount('/novo')) return
+    // 2026-12-03: achado ao investigar porque os projetos duplicados do
+    // Guilherme (lição de 2026-11-13) continuavam a acontecer mesmo depois
+    // da correção. A correção de 13/11 protegeu handleGenerate, mas essa
+    // função só gera o preenchimento da IA, nunca insere na BD, quem insere
+    // é esta, handleSubmit (saveProject, mais abaixo), chamada pelo botão
+    // "Criar" depois da revisão, seja qual for o caminho que levou lá
+    // (manual, IA, entrevista ou análise de ficheiro). Ficou sem nenhuma
+    // proteção, com o mesmo exato await (guardProjectCount) antes do
+    // primeiro setState a desativar o ecrã. Confirmado na BD: duplicados
+    // reais a 15/11 e 20/11, depois da "correção" de 13/11. Mesmo padrão:
+    // ref verificado e marcado antes de qualquer await.
+    if (isSubmittingRef.current) return
+    isSubmittingRef.current = true
+    if (requireAccount('/novo')) { isSubmittingRef.current = false; return }
     // Só se aplica a página própria: um anexo não conta para o limite do
     // plano (parent_project_id faz o enforce_max_projects ignorá-lo), e
     // chamar isto aqui bloquearia anexos sem necessidade.
-    if (!(presentation === 'attachment' && parentId) && !(await guardProjectCount())) return
+    if (!(presentation === 'attachment' && parentId) && !(await guardProjectCount())) { isSubmittingRef.current = false; return }
     setStep('submitting')
     setError(null)
     let aiResult = {}
@@ -734,6 +758,8 @@ export default function NewProject() {
           : 'Erro ao criar o projeto. Tenta novamente.', 'error')
       }
       setStep('review')
+    } finally {
+      isSubmittingRef.current = false
     }
   }
 
