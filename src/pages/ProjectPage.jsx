@@ -3224,10 +3224,14 @@ export default function ProjectPage() {
           isPap={isPap}
           onClose={(completed) => {
             setShowTour(false); setTourMenuOpen(false); markTourSeen()
-            // Só arranca a cadeia de sugestões quando a pessoa vê o tour até
-            // ao fim ("Começar") — saltar o tour não implica querer mais
-            // prompts a seguir. Não reinicia se já havia progresso guardado.
-            if (completed && project?.id) {
+            // 2026-12-03: antes só arrancava com o tour visto até ao fim
+            // (completed). Isso matava a única promoção ativa do diário
+            // para quem salta o tour, e a maioria salta (achado: só 22
+            // utilizadores escreveram no diário à mão em toda a vida do
+            // produto). Agora arranca sempre, completed ou não; "Saltar
+            // tour" só evita repetir o tour em si, não a sugestão a seguir.
+            // Não reinicia se já havia progresso guardado.
+            if (project?.id) {
               try {
                 const key = `showo_post_tour_chain_${project.id}`
                 if (!localStorage.getItem(key)) { localStorage.setItem(key, '1'); setPostTourStage('1') }
@@ -4707,6 +4711,27 @@ export default function ProjectPage() {
           )
         })()}
 
+        {/* 2026-12-03: mesmo link do diário que foi acrescentado na sidebar
+            desktop (proj-completude-grid), mas este bloco "Como subir o
+            score" é um componente mobile à parte, nunca partilha DOM com
+            a sidebar. Sem isto, no mobile não havia nenhum caminho fixo
+            para o diário fora do menu FAB escondido. */}
+        {isOwner && (
+          <button
+            onClick={() => navigate(`/projeto/${project.slug}/diario`)}
+            className="proj-mobile-only"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              width: '100%', padding: '12px 16px', borderRadius: 'var(--radius-md)',
+              background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.2)',
+              color: '#f59e0b', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+              marginBottom: 14,
+            }}
+          >
+            <BookOpen size={15} /> Abrir diário do projeto
+          </button>
+        )}
+
         </div>{/* end melhorar tab section */}
 
         {/* ── TAB: historia — PAP details (a narrativa AI foi cortada: decisão do Bruno/Gustavo — texto gerado, não o conteúdo real do dono) ── */}
@@ -6178,6 +6203,27 @@ export default function ProjectPage() {
               </div>
             )
           })()}
+
+          {/* 2026-12-03: link fixo para o diário, fora do card de completude.
+              Antes só havia 1 caminho visível para o diário (o CTA lá de
+              cima), e esse só aparecia com o projeto 100% completo E 3+
+              secções publicadas, 1,1% dos projetos (11 de 993). A maioria
+              nunca via nenhum link. Isto não substitui esse CTA, só garante
+              que o diário está sempre acessível na sidebar, seja qual for
+              o estado de completude do projeto. */}
+          {isOwner && (
+            <button
+              onClick={() => navigate(`/projeto/${project.slug}/diario`)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                width: '100%', padding: '8px 10px', borderRadius: 'var(--radius-md)',
+                background: 'transparent', border: `1px solid ${colors.glassBorder}`,
+                color: colors.subtle, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+              }}
+            >
+              <BookOpen size={13} /> Abrir diário do projeto
+            </button>
+          )}
 
           {/* How to improve — owner only */}
           {isOwner && (() => {
