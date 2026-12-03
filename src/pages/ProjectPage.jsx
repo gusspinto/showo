@@ -2840,7 +2840,6 @@ export default function ProjectPage() {
           .proj-identity-row { order: -1; margin-bottom: 8px !important; }
           .proj-type-badge-mobile { display: inline-flex !important; }
           .proj-identity-area { display: flex !important; }
-          .proj-cover-edit-fab { display: flex !important; }
           .proj-views-widget-desktop { display: none !important; }
           .proj-dashboard { align-items: center; text-align: center; }
           .proj-dashboard > div { justify-content: center !important; }
@@ -3853,31 +3852,56 @@ export default function ProjectPage() {
                   hidden
                   onChange={handleHeroCoverUpload}
                 />
-                {/* Trocar a capa direto no banner — só no mobile; no
-                    formulário de Editar Projeto (desktop) fica como estava.
-                    Sem capa, vira um pill com texto — um ícone sozinho
-                    sobre um gradiente vazio passava por um erro de
-                    carregamento, não por um espaço por preencher. */}
-                <button
-                  className="proj-cover-edit-fab"
-                  onClick={() => heroCoverInputRef.current?.click()}
-                  disabled={coverUploading}
-                  aria-label="Alterar imagem de capa"
-                  style={{
-                    position: 'absolute', top: 12, right: 16, zIndex: 5,
-                    height: 42, borderRadius: 'var(--radius-md)',
-                    width: project.cover_url ? 42 : 'auto',
-                    padding: project.cover_url ? 0 : '0 16px 0 14px',
-                    background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
-                    border: '1px solid rgba(255,255,255,0.25)', color: '#fff',
-                    display: 'none', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    cursor: coverUploading ? 'default' : 'pointer',
-                    fontFamily: 'inherit', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap',
-                  }}
-                >
-                  {coverUploading ? <Loader size={16} /> : <Camera size={16} />}
-                  {!project.cover_url && !coverUploading && 'Adicionar capa'}
-                </button>
+                {/* Trocar a capa direto no banner, em desktop e mobile.
+                    Até 2026-12-03 este botão só aparecia no mobile e ficava
+                    display:none no resto, a maioria dos donos nunca abria
+                    o painel "Estilo" e não sabia que dava para pôr capa
+                    (achado de 2026-11-19, só 13,1% dos projetos usam isto).
+                    Com capa já posta, fica um ícone discreto no canto
+                    ("Trocar"). Sem capa, vira um CTA grande e centrado no
+                    gradiente vazio, à vista, estilo "+ adicionar capa" do
+                    Instagram, não escondido num canto. */}
+                {project.cover_url ? (
+                  <button
+                    onClick={() => heroCoverInputRef.current?.click()}
+                    disabled={coverUploading}
+                    aria-label="Alterar imagem de capa"
+                    style={{
+                      // top:76, esta página não tem a classe body.has-topbar
+                      // que reserva espaço para a nav fixa (56px + 8px de
+                      // margem), por isso top:12 ficava por baixo da nav e
+                      // o clique nunca chegava ao botão, só agora visível em
+                      // desktop (antes disto era display:none sempre).
+                      position: 'absolute', top: 76, right: 16, zIndex: 5,
+                      height: 42, width: 42, borderRadius: 'var(--radius-md)',
+                      background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
+                      border: '1px solid rgba(255,255,255,0.25)', color: '#fff',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      cursor: coverUploading ? 'default' : 'pointer', fontFamily: 'inherit',
+                    }}
+                  >
+                    {coverUploading ? <Loader size={16} /> : <Camera size={16} />}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => heroCoverInputRef.current?.click()}
+                    disabled={coverUploading}
+                    aria-label="Adicionar imagem de capa"
+                    style={{
+                      position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 5,
+                      height: 48, borderRadius: 'var(--radius-full)',
+                      padding: '0 22px 0 18px',
+                      background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
+                      border: '1.5px dashed rgba(255,255,255,0.5)', color: '#fff',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+                      cursor: coverUploading ? 'default' : 'pointer',
+                      fontFamily: 'inherit', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {coverUploading ? <Loader size={18} /> : <Camera size={18} />}
+                    {!coverUploading && 'Adicionar capa'}
+                  </button>
+                )}
               </>
             )}
             {project.cover_url ? (
