@@ -2633,6 +2633,26 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   </div>
                 )}
                 <div style={{ position: 'absolute', inset: 0, background: isDefaultTheme ? `linear-gradient(to bottom, transparent 30%, var(--color-bg) 100%)` : `linear-gradient(to bottom, transparent 30%, ${bgBase} 100%)` }} />
+                {/* Botão "+" visível por cima do hero vazio, estilo Instagram:
+                    a maioria dos donos nunca abre o painel "Estilo" e não
+                    sabe que dá para pôr capa (achado de 2026-11-19, confirmado
+                    só 13,1% dos projetos usam isto). Só para o dono em modo
+                    de edição, nunca na vista pública. */}
+                {isOwner && previewEditing && (
+                  <button
+                    onClick={() => pickCoverImage()}
+                    style={{
+                      position: 'absolute', top: 16, right: 16, zIndex: 2,
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      padding: '8px 14px', borderRadius: 'var(--radius-full)',
+                      background: 'rgba(5,9,18,0.6)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
+                      border: '1px solid rgba(255,255,255,0.22)', color: '#fff',
+                      fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                    }}
+                  >
+                    <Camera size={14} /> Adicionar capa
+                  </button>
+                )}
               </div>
             )
           })()
