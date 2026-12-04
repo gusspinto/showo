@@ -320,7 +320,7 @@ function VSLGate({ children }) {
         <img src="/darkmode_icon_logo.png" alt="Showo" className="onboard-logo" />
         <div className="onboard-head">
           <h1 className="onboard-title">Antes de começares</h1>
-          <p className="onboard-subtitle">Um minuto para perceberes como tirar o máximo partido do Showo.</p>
+          <p className="onboard-subtitle">Um vídeo curto meu, antes de mexeres no teu projeto.</p>
         </div>
 
         <video

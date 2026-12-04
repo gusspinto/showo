@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, checkRateLimit } from '../_shared/rateLimit.ts'
 
 const FROM = 'Showo <hello@showo.pt>'
-const SUBJECT = 'Os 7 erros que fecham o teu portefólio (checklist)'
+const SUBJECT = 'Os 7 erros que fecham o teu portefólio'
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
