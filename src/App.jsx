@@ -290,13 +290,17 @@ function isPhoneInvalid(phone) {
 // existir.
 const VSL_URL = `${supabaseUrl}/storage/v1/object/public/onboarding-vsl/welcome.mp4`
 
+// Desligado até o Gustavo gravar o vídeo. Código já pronto, mas needsVsl
+// nunca passa de false, por isso a comporta não aparece a ninguém.
+const VSL_ENABLED = false
+
 function VSLGate({ children }) {
   const { user, profile, refreshProfile } = useAuth()
   const location = useLocation()
   const [videoFailed, setVideoFailed] = useState(false)
   const [dismissing, setDismissing] = useState(false)
 
-  const needsVsl = !isGateExempt(location.pathname) && user && profile
+  const needsVsl = VSL_ENABLED && !isGateExempt(location.pathname) && user && profile
     && profile.role !== 'professor' && !profile.vsl_seen_at
 
   async function dismiss() {
