@@ -77,7 +77,7 @@ export default function PortfolioChecklist() {
           <div className="pfc-expired">
             <p>O acesso direto fechou.</p>
             <button type="button" className="pfc-recheck" onClick={resetTimer}>
-              Verificar elegibilidade outra vez
+              Reabrir o acesso
             </button>
           </div>
         ) : (
