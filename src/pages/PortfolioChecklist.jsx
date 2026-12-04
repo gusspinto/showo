@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { trackEvent } from '../lib/analytics'
 import './PortfolioChecklist.css'
 
-const TIMER_SECONDS = 15 * 60
+const TIMER_SECONDS = 6 * 60
+const VERIFY_MS = 1900
+const RECHECK_MS = 1600
 
 const MISTAKES = [
   'Começa pelo "Sobre mim" em vez do projeto',
@@ -22,40 +25,73 @@ function formatTime(s) {
 
 export default function PortfolioChecklist() {
   const [email, setEmail] = useState('')
-  const [status, setStatus] = useState('idle') // idle | sending | sent | error
+  // idle | verifying | sending | sent | error | expired | rechecking
+  const [status, setStatus] = useState('idle')
   const [seconds, setSeconds] = useState(TIMER_SECONDS)
+  const [cycle, setCycle] = useState(1)
   const intervalRef = useRef(null)
+  const viewTracked = useRef(false)
+
+  useEffect(() => {
+    if (!viewTracked.current) {
+      trackEvent('lead_magnet_viewed', { magnet: 'portfolio_checklist' })
+      viewTracked.current = true
+    }
+  }, [])
 
   useEffect(() => {
     intervalRef.current = setInterval(() => {
-      setSeconds((s) => (s > 0 ? s - 1 : 0))
+      setSeconds((s) => {
+        if (s <= 1 && status === 'idle') {
+          setStatus('expired')
+        }
+        return s > 0 ? s - 1 : 0
+      })
     }, 1000)
     return () => clearInterval(intervalRef.current)
-  }, [])
+  }, [status])
 
-  function resetTimer() {
-    setSeconds(TIMER_SECONDS)
+  function recheckAccess() {
+    trackEvent('lead_magnet_recheck_clicked', { cycle })
+    setStatus('rechecking')
+    setTimeout(() => {
+      setSeconds(TIMER_SECONDS)
+      setCycle((c) => c + 1)
+      setStatus('idle')
+    }, RECHECK_MS)
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault()
-    if (status === 'sending' || seconds === 0) return
-    setStatus('sending')
+  async function sendLeadMagnet(cleanEmail) {
     try {
       const { error } = await supabase.functions.invoke('send-lead-magnet', {
-        body: { email: email.trim() },
+        body: { email: cleanEmail },
       })
       if (error) throw error
+      trackEvent('lead_magnet_submitted', { magnet: 'portfolio_checklist', cycle })
       setStatus('sent')
     } catch {
       setStatus('error')
     }
   }
 
+  function handleSubmit(e) {
+    e.preventDefault()
+    if (status === 'verifying' || status === 'sending' || seconds === 0) return
+    const cleanEmail = email.trim()
+    setStatus('verifying')
+    setTimeout(() => {
+      setStatus('sending')
+      sendLeadMagnet(cleanEmail)
+    }, VERIFY_MS)
+  }
+
+  const urgent = seconds <= 60 && seconds > 0
+
   return (
     <div className="pfc-page">
       <div className="pfc-card">
         <img src="/icon.png" alt="Showo" className="pfc-logo" />
+        <p className="pfc-eyebrow">Acesso direto, fecha quando o tempo acabar</p>
         <h1 className="pfc-title">Os 7 erros que fecham o teu portefólio</h1>
         <p className="pfc-subtitle">
           Checklist gratuita para quem está a montar um portefólio de projetos
@@ -71,18 +107,36 @@ export default function PortfolioChecklist() {
 
         {status === 'sent' ? (
           <div className="pfc-success">
-            Checklist enviada. Vai ao teu email (e às spam, por garantia).
+            <p className="pfc-success-main">Checklist enviada. Vai ao teu email (e às spam, por garantia).</p>
+            <a
+              href="/register?utm_source=lead_magnet&utm_campaign=portfolio_checklist"
+              className="pfc-cta-now"
+            >
+              Já podes começar a corrigir o teu projeto agora
+            </a>
           </div>
-        ) : seconds === 0 ? (
+        ) : status === 'verifying' || status === 'sending' ? (
+          <div className="pfc-verifying">
+            <span className="pfc-spinner" aria-hidden="true" />
+            A confirmar o teu acesso...
+          </div>
+        ) : status === 'rechecking' ? (
+          <div className="pfc-verifying">
+            <span className="pfc-spinner" aria-hidden="true" />
+            A verificar se já há acesso disponível...
+          </div>
+        ) : status === 'expired' ? (
           <div className="pfc-expired">
-            <p>O acesso direto fechou.</p>
-            <button type="button" className="pfc-recheck" onClick={resetTimer}>
-              Reabrir o acesso
+            <p>O tempo acabou. Este acesso direto fechou.</p>
+            <button type="button" className="pfc-recheck" onClick={recheckAccess}>
+              Verificar se já reabriu
             </button>
           </div>
         ) : (
           <form className="pfc-form" onSubmit={handleSubmit}>
-            <p className="pfc-timer">Acesso disponível por {formatTime(seconds)}</p>
+            <p className={`pfc-timer ${urgent ? 'pfc-timer-urgent' : ''}`}>
+              Acesso disponível por {formatTime(seconds)}
+            </p>
             <input
               type="email"
               required
@@ -90,10 +144,9 @@ export default function PortfolioChecklist() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="pfc-input"
-              disabled={status === 'sending'}
             />
-            <button type="submit" className="pfc-submit" disabled={status === 'sending'}>
-              {status === 'sending' ? 'A enviar...' : 'Quero a checklist'}
+            <button type="submit" className="pfc-submit">
+              Quero a checklist antes que fecha
             </button>
             {status === 'error' && (
               <p className="pfc-error">Não foi possível enviar. Tenta outra vez.</p>
