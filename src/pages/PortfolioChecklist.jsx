@@ -4,8 +4,8 @@ import { trackEvent } from '../lib/analytics'
 import './PortfolioChecklist.css'
 
 const TIMER_SECONDS = 6 * 60
-const VERIFY_MS = 1900
-const RECHECK_MS = 1600
+const VERIFY_MS = 10000
+const RECHECK_MS = 10000
 
 const MISTAKES = [
   'Começa pelo "Sobre mim" em vez do projeto',
@@ -118,12 +118,12 @@ export default function PortfolioChecklist() {
         ) : status === 'verifying' || status === 'sending' ? (
           <div className="pfc-verifying">
             <span className="pfc-spinner" aria-hidden="true" />
-            A confirmar o teu acesso...
+            Estás na fila. A verificar o teu acesso...
           </div>
         ) : status === 'rechecking' ? (
           <div className="pfc-verifying">
             <span className="pfc-spinner" aria-hidden="true" />
-            A verificar se já há acesso disponível...
+            Estás na fila. A verificar se já há acesso disponível...
           </div>
         ) : status === 'expired' ? (
           <div className="pfc-expired">
