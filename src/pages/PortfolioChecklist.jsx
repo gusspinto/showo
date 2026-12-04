@@ -6,6 +6,29 @@ import './PortfolioChecklist.css'
 const TIMER_SECONDS = 6 * 60
 const VERIFY_MS = 10000
 const RECHECK_MS = 10000
+const STORAGE_KEY = 'pfc_deadline_at'
+
+function readDeadline() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    const n = raw ? parseInt(raw, 10) : NaN
+    return Number.isFinite(n) ? n : null
+  } catch {
+    return null
+  }
+}
+
+function writeDeadline(ts) {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(ts))
+  } catch {
+    // ok
+  }
+}
+
+function secondsUntil(ts) {
+  return Math.max(0, Math.round((ts - Date.now()) / 1000))
+}
 
 const MISTAKES = [
   'Começa pelo "Sobre mim" em vez do projeto',
@@ -26,8 +49,15 @@ function formatTime(s) {
 export default function PortfolioChecklist() {
   const [email, setEmail] = useState('')
   // idle | verifying | sending | sent | error | expired | rechecking
-  const [status, setStatus] = useState('idle')
-  const [seconds, setSeconds] = useState(TIMER_SECONDS)
+  const deadlineRef = useRef(null)
+  if (deadlineRef.current === null) {
+    const stored = readDeadline()
+    deadlineRef.current = stored ?? Date.now() + TIMER_SECONDS * 1000
+    if (!stored) writeDeadline(deadlineRef.current)
+  }
+  const initialSeconds = secondsUntil(deadlineRef.current)
+  const [status, setStatus] = useState(initialSeconds <= 0 ? 'expired' : 'idle')
+  const [seconds, setSeconds] = useState(initialSeconds)
   const [cycle, setCycle] = useState(1)
   const intervalRef = useRef(null)
   const viewTracked = useRef(false)
@@ -41,12 +71,11 @@ export default function PortfolioChecklist() {
 
   useEffect(() => {
     intervalRef.current = setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1 && status === 'idle') {
-          setStatus('expired')
-        }
-        return s > 0 ? s - 1 : 0
-      })
+      const remaining = secondsUntil(deadlineRef.current)
+      setSeconds(remaining)
+      if (remaining <= 0 && status === 'idle') {
+        setStatus('expired')
+      }
     }, 1000)
     return () => clearInterval(intervalRef.current)
   }, [status])
@@ -55,6 +84,9 @@ export default function PortfolioChecklist() {
     trackEvent('lead_magnet_recheck_clicked', { cycle })
     setStatus('rechecking')
     setTimeout(() => {
+      const next = Date.now() + TIMER_SECONDS * 1000
+      deadlineRef.current = next
+      writeDeadline(next)
       setSeconds(TIMER_SECONDS)
       setCycle((c) => c + 1)
       setStatus('idle')
