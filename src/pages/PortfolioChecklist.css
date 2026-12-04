@@ -1,0 +1,154 @@
+.pfc-page {
+  min-height: 100vh;
+  background: #1C2333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.pfc-card {
+  max-width: 480px;
+  width: 100%;
+  background: #242c42;
+  border-radius: 16px;
+  padding: 36px 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.pfc-logo {
+  display: block;
+  margin: 0 auto 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.pfc-title {
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 12px;
+  line-height: 1.25;
+}
+
+.pfc-subtitle {
+  color: #a4acc2;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  margin: 0 0 24px;
+}
+
+.pfc-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pfc-list li {
+  color: #e4e7f1;
+  font-size: 14px;
+  line-height: 1.5;
+  padding-left: 28px;
+  position: relative;
+}
+
+.pfc-list li::before {
+  content: '✕';
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #f87171;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.pfc-timer {
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  margin: 0 0 12px;
+  letter-spacing: 0.02em;
+}
+
+.pfc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pfc-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1C2333;
+  border: 1px solid #39425c;
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: #fff;
+  font-size: 14px;
+}
+
+.pfc-input:focus {
+  outline: none;
+  border-color: #3B82F6;
+}
+
+.pfc-submit {
+  background: #3B82F6;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pfc-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pfc-error {
+  color: #f87171;
+  font-size: 12px;
+  text-align: center;
+  margin: 0;
+}
+
+.pfc-success {
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid #3B82F6;
+  border-radius: 8px;
+  padding: 14px;
+  color: #93c5fd;
+  font-size: 14px;
+  text-align: center;
+}
+
+.pfc-expired {
+  text-align: center;
+}
+
+.pfc-expired p {
+  color: #a4acc2;
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.pfc-recheck {
+  background: transparent;
+  border: 1px solid #3B82F6;
+  color: #93c5fd;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
