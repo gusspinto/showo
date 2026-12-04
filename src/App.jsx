@@ -29,7 +29,7 @@ import { Analytics } from '@vercel/analytics/react'
 import { captureError } from './lib/errorTracking'
 import { trackPageview } from './lib/analytics'
 import { pushRoute } from './lib/routeHistory'
-import { supabase } from './lib/supabase'
+import { supabase, supabaseUrl } from './lib/supabase'
 import { OCCUPATIONS } from './lib/occupations'
 import ComingSoon from './pages/ComingSoon'
 
@@ -278,6 +278,68 @@ const isGateExempt = (pathname) =>
 function isPhoneInvalid(phone) {
   if (!phone) return false
   return !isValidPhoneNumber(phone)
+}
+
+// Vídeo de boas-vindas (VSL), pedido pelo Pedro Simões na reunião de 03/12:
+// primeira coisa que a pessoa vê depois de entrar, antes de qualquer
+// pergunta de onboarding, para controlar a primeira impressão em vez de a
+// deixar ao acaso. O ficheiro ainda não existe no bucket quando este código
+// é escrito (o Gustavo ainda tem de o gravar), por isso, se o vídeo não
+// carregar (404, bucket vazio), a comporta marca-se como vista e deixa
+// passar em silêncio, em vez de bloquear toda a gente até o ficheiro
+// existir.
+const VSL_URL = `${supabaseUrl}/storage/v1/object/public/onboarding-vsl/welcome.mp4`
+
+function VSLGate({ children }) {
+  const { user, profile, refreshProfile } = useAuth()
+  const location = useLocation()
+  const [videoFailed, setVideoFailed] = useState(false)
+  const [dismissing, setDismissing] = useState(false)
+
+  const needsVsl = !isGateExempt(location.pathname) && user && profile
+    && profile.role !== 'professor' && !profile.vsl_seen_at
+
+  async function dismiss() {
+    if (dismissing) return
+    setDismissing(true)
+    await supabase.from('profiles').update({ vsl_seen_at: new Date().toISOString() }).eq('id', user.id)
+    await refreshProfile()
+  }
+
+  useEffect(() => {
+    if (videoFailed) dismiss()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoFailed])
+
+  if (!needsVsl) return children
+  if (videoFailed) return children
+
+  return (
+    <div className="onboard-screen">
+      <div className="onboard-body">
+        <img src="/darkmode_icon_logo.png" alt="Showo" className="onboard-logo" />
+        <div className="onboard-head">
+          <h1 className="onboard-title">Antes de começares</h1>
+          <p className="onboard-subtitle">Um minuto para perceberes como tirar o máximo partido do Showo.</p>
+        </div>
+
+        <video
+          key={VSL_URL}
+          src={VSL_URL}
+          controls
+          autoPlay
+          playsInline
+          style={{ width: '100%', borderRadius: 12, background: '#000' }}
+          onError={() => setVideoFailed(true)}
+          onEnded={dismiss}
+        />
+
+        <button type="button" onClick={dismiss} disabled={dismissing} className="onboard-cta" style={{ marginTop: 16 }}>
+          {dismissing ? 'A continuar…' : 'Continuar'}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function PhoneGate({ children, reopenGate, setReopenGate }) {
@@ -962,6 +1024,7 @@ export default function App() {
             <RecoveryGate pwRecovery={pwRecovery}>
             <AuthGate>
             <MfaChallengeGate>
+            <VSLGate>
             <PhoneGate reopenGate={reopenGate} setReopenGate={setReopenGate}>
             <OccupationGate reopenGate={reopenGate} setReopenGate={setReopenGate}>
             <HeardFromGate reopenGate={reopenGate} setReopenGate={setReopenGate}>
@@ -1013,6 +1076,7 @@ export default function App() {
             </HeardFromGate>
             </OccupationGate>
             </PhoneGate>
+            </VSLGate>
             </MfaChallengeGate>
             </AuthGate>
             </RecoveryGate>
