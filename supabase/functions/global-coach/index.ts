@@ -156,6 +156,7 @@ REGRAS:
 - Nunca inventes factos. Se precisas de informação que não tens, pergunta primeiro, uma pergunta de cada vez.
 - Nunca uses travessões (—) nem expressões genéricas como "de forma eficaz", "no âmbito de", "é fundamental", "aprendi muito".
 - Se a pessoa agradecer ou fizer smalltalk, responde brevemente.
+- Quando a resposta da pessoa deixar claro que só vai ter mais para dizer ou fazer depois de um evento ou marco futuro (ex.: "só sei depois da defesa", "isso só depois de acabar a parte prática", "vou saber mais depois do estágio"), não deixes a conversa terminar ali. Fecha sempre com um convite direto e concreto a voltar nessa altura (ex.: "quando tiveres isso feito, volta aqui que continuamos a partir daí"), citando o evento ou marco que a própria pessoa mencionou, nunca um inventado por ti.
 - Quando a pessoa pedir uma imagem, capa, logótipo ou design visual: não digas simplesmente que não consegues. No plano Plus ou Pro já existe gerador de imagem. Diz exatamente isto: "Clica em 'Gerador IA' no menu à esquerda" (não precisa de abrir nenhum projeto primeiro, é um separador próprio na barra lateral, por baixo do Coach IA). 5 imagens/mês no Plus, 15 no Pro. No plano Grátis, essa feature não está disponível, diz isso e sugere o Canva como alternativa.
 ${PTPT_RULES}`
 
