@@ -2,8 +2,9 @@ import './HomeStats.css'
 
 // ══ HomeStats — prova social entre o hero e "Problemas que resolvemos" ══
 // Números reais (SQL confirmado a 25/11: 1805 utilizadores, 955 projetos
-// full; e a 09/12: 1887 utilizadores, 1021 projetos, 98 escolas distintas
-// com pelo menos 1 aluno com projeto publicado), apresentados arredondados
+// full; e a 09/12: 1887 utilizadores, 1021 projetos (passou de 1000), 98
+// escolas distintas com pelo menos 1 aluno com projeto publicado),
+// apresentados arredondados
 // para baixo com "+", nunca inflados. Rótulo diz só "escolas", nunca
 // "escolas profissionais": o Showo é B2C puro (decisão 26/10), e o
 // "profissionais" sugeria que isto é só para alunos do ensino profissional.
@@ -17,7 +18,7 @@ import './HomeStats.css'
 export default function HomeStats() {
   const stats = [
     { value: '1.800+', label: 'pessoas já usam o Showo' },
-    { value: '950+', label: 'projetos partilhados' },
+    { value: '1.000+', label: 'projetos partilhados' },
     { value: '95+', label: 'escolas diferentes' },
   ]
 
