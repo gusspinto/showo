@@ -14,9 +14,13 @@ import './VslWelcomeModal.css'
  * Sem botão de fechar de propósito: o suposto é ver o vídeo até ao fim,
  * não há atalho dentro da UI. Decisão do Gustavo, 09/12.
  *
- * Uso: <VslWelcomeModal clips={[{src: '/vsl/passo-1.mp4'}, ...]} onComplete={fn} />
+ * onError dispara se um clipe não carregar (404, ficheiro corrompido), para
+ * quem usa a comporta deixar passar em silêncio em vez de bloquear toda a
+ * gente por um ficheiro em falta.
+ *
+ * Uso: <VslWelcomeModal clips={[{src: '/vsl/passo-1.mp4'}, ...]} onComplete={fn} onError={fn} />
  */
-export default function VslWelcomeModal({ clips, onComplete }) {
+export default function VslWelcomeModal({ clips, onComplete, onError }) {
   const [index, setIndex] = useState(0)
   const [progress, setProgress] = useState(0)
   const [canSkip, setCanSkip] = useState(false)
@@ -64,6 +68,7 @@ export default function VslWelcomeModal({ clips, onComplete }) {
           playsInline
           onTimeUpdate={handleTimeUpdate}
           onEnded={() => { setCanSkip(true); advance() }}
+          onError={onError}
         />
 
         <div className="vsl-steps">
