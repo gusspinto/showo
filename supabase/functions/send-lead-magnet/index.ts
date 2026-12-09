@@ -40,7 +40,7 @@ function buildHtml(): string {
     <table border="0" cellspacing="0" cellpadding="0" align="center" style="margin:16px auto 28px;">
       <tr>
         <td align="center" style="background:#3B82F6;border-radius:8px;">
-          <a href="https://showo.pt/register" target="_blank" style="display:inline-block;padding:12px 36px;font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;">Corrigir o meu projeto no Showo</a>
+          <a href="https://showo.pt/register?utm_source=lead_magnet&utm_campaign=portfolio_checklist" target="_blank" style="display:inline-block;padding:12px 36px;font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;">Corrigir o meu projeto no Showo</a>
         </td>
       </tr>
     </table>
