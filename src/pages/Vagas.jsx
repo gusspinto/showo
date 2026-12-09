@@ -480,7 +480,9 @@ export default function Vagas() {
   const [gradeLevel, setGradeLevel] = useState(null)
   useEffect(() => {
     if (!user || !isAluno) return
-    supabase.from('profiles').select('grade_level').eq('id', user.id).maybeSingle()
+    // get_own_profile() — grade_level já não tem GRANT direto para
+    // authenticated depois da correção de segurança do profiles.
+    supabase.rpc('get_own_profile')
       .then(({ data }) => setGradeLevel(data?.grade_level ?? null))
       .catch(() => {})
   }, [user, isAluno])
