@@ -42,10 +42,10 @@ function buildHtml(firstName: string | undefined) {
       <table role="presentation" width="440" border="0" cellpadding="0" cellspacing="0" style="max-width:440px;width:100%;text-align:left;">
         <tr><td style="padding:0 0 28px;"><img src="${APP}/icon.png" alt="Showo" width="32" height="32" style="display:block;border:0;" /></td></tr>
         ${firstName ? `<tr><td style="padding:0 0 16px;color:#888888;font-size:16px;line-height:1.4;">${esc(firstName)},</td></tr>` : ''}
-        <tr><td style="padding:0 0 24px;color:#f0f0f0;font-size:26px;line-height:1.3;font-weight:800;letter-spacing:-0.01em;">A checklist mostrou os erros. O Showo corrige-os por ti.</td></tr>
-        <tr><td style="padding:0 0 10px;color:#888888;font-size:16px;line-height:1.5;">Já tens conta no Showo, mas o plano Grátis não gera o relatório de IA que diz exatamente onde o teu projeto falha contra aquela lista de 7 erros.</td></tr>
-        <tr><td style="padding:0 0 28px;color:#888888;font-size:16px;line-height:1.5;">Com o Plus, a IA analisa o teu projeto e aponta o que falta, número por número, em vez de teres de adivinhar.</td></tr>
-        <tr><td style="padding:0 0 24px;"><a href="${APP}/pricing?utm_source=lead_magnet&utm_campaign=portfolio_checklist_nudge" style="display:inline-block;background:#2B7EF5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:10px;">Ver o relatório de IA no Plus</a></td></tr>
+        <tr><td style="padding:0 0 24px;color:#f0f0f0;font-size:26px;line-height:1.3;font-weight:800;letter-spacing:-0.01em;">Já leste os 7 erros. Sabes qual deles tens tu?</td></tr>
+        <tr><td style="padding:0 0 10px;color:#888888;font-size:16px;line-height:1.5;">Tens conta no Showo, mas o plano Grátis não corre a análise de IA que verifica o teu projeto contra essa lista.</td></tr>
+        <tr><td style="padding:0 0 28px;color:#888888;font-size:16px;line-height:1.5;">No Plus, a análise aponta exatamente que erros o teu projeto tem, com sugestões para cada um.</td></tr>
+        <tr><td style="padding:0 0 24px;"><a href="${APP}/pricing?utm_source=lead_magnet&utm_campaign=portfolio_checklist_nudge" style="display:inline-block;background:#2B7EF5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:10px;">Analisar o meu projeto</a></td></tr>
         <tr><td style="font-size:11px;color:#555555;">Showo &middot; <a href="${APP}" style="color:#555555;">showo.pt</a></td></tr>
       </table>
     </td>
@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           from: FROM,
           to: email,
-          subject: 'A checklist mostrou os erros. O Showo corrige-os',
+          subject: 'Sabes qual dos 7 erros tens tu?',
           html,
         }),
       })
