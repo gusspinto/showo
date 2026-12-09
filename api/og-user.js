@@ -34,6 +34,13 @@ function esc(str) {
     .replace(/>/g, '&gt;')
 }
 
+// Ver api/og.js: JSON.stringify sozinho não escapa "<", e full_name/bio são
+// texto livre do próprio utilizador — sem isto, "</script><script>..."
+// no nome do perfil fecha esta tag e corre no browser de quem abrir /u/:username.
+function jsonLdScript(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c')
+}
+
 export default async function handler(req, res) {
   const username = req.query.username || ''
   let title = 'Showo — Do projeto à oportunidade'
@@ -123,7 +130,7 @@ export default async function handler(req, res) {
 <!-- Favicon -->
 <link rel="icon" type="image/png" href="/icon.png"/>
 
-${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
+${jsonLd ? `<script type="application/ld+json">${jsonLdScript(jsonLd)}</script>` : ''}
 
 <link rel="stylesheet" crossorigin href="/assets/index.css"/>
 <script type="module" crossorigin src="/assets/index.js"></script>
