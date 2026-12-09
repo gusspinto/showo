@@ -42,9 +42,9 @@ function buildHtml(firstName: string | undefined) {
       <table role="presentation" width="440" border="0" cellpadding="0" cellspacing="0" style="max-width:440px;width:100%;text-align:left;">
         <tr><td style="padding:0 0 28px;"><img src="${APP}/icon.png" alt="Showo" width="32" height="32" style="display:block;border:0;" /></td></tr>
         ${firstName ? `<tr><td style="padding:0 0 16px;color:#888888;font-size:16px;line-height:1.4;">${esc(firstName)},</td></tr>` : ''}
-        <tr><td style="padding:0 0 24px;color:#f0f0f0;font-size:26px;line-height:1.3;font-weight:800;letter-spacing:-0.01em;">Dos 7 erros, qual é o teu?</td></tr>
-        <tr><td style="padding:0 0 10px;color:#888888;font-size:16px;line-height:1.5;">A lista diz o que procurar. Não diz se o teu projeto tem algum desses erros.</td></tr>
-        <tr><td style="padding:0 0 28px;color:#888888;font-size:16px;line-height:1.5;">No Plus, a IA lê o teu projeto e diz-te qual dos 7 é o teu. Demora 2 minutos.</td></tr>
+        <tr><td style="padding:0 0 24px;color:#f0f0f0;font-size:26px;line-height:1.3;font-weight:800;letter-spacing:-0.01em;">Leste os 7 erros. O teu projeto continua igual.</td></tr>
+        <tr><td style="padding:0 0 10px;color:#888888;font-size:16px;line-height:1.5;">Ler a lista não corrige nada. Quem vai avaliar o teu projeto não sabe que a leste, só vê o projeto como está agora.</td></tr>
+        <tr><td style="padding:0 0 28px;color:#888888;font-size:16px;line-height:1.5;">No Plus, a IA aponta o erro exato que o teu projeto tem, com o que mudar. 2 minutos.</td></tr>
         <tr><td style="padding:0 0 24px;"><a href="${APP}/pricing?utm_source=lead_magnet&utm_campaign=portfolio_checklist_nudge" style="display:inline-block;background:#2B7EF5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:10px;">Corrigir o meu projeto</a></td></tr>
         <tr><td style="font-size:11px;color:#555555;">Showo &middot; <a href="${APP}" style="color:#555555;">showo.pt</a></td></tr>
       </table>
@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           from: FROM,
           to: email,
-          subject: 'Dos 7 erros, qual é o teu?',
+          subject: 'Leste os 7 erros. O teu projeto continua igual.',
           html,
         }),
       })
