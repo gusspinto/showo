@@ -2,7 +2,9 @@ import './HomeStats.css'
 
 // ══ HomeStats — prova social entre o hero e "Problemas que resolvemos" ══
 // Números reais (SQL confirmado a 25/11: 1805 utilizadores, 955 projetos
-// full), apresentados arredondados para baixo com "+", nunca inflados.
+// full; e a 09/12: 1887 utilizadores, 1021 projetos, 98 escolas profissionais
+// distintas com pelo menos 1 aluno com projeto publicado), apresentados
+// arredondados para baixo com "+", nunca inflados.
 // Pedido do Gustavo: o público vem muito de redes sociais e conhecidos
 // (colegas, ex-professores), por isso mesmo um número pequeno em termos
 // absolutos tem peso social quando é alguém que conhecem a usar.
@@ -14,6 +16,7 @@ export default function HomeStats() {
   const stats = [
     { value: '1.800+', label: 'pessoas já usam o Showo' },
     { value: '950+', label: 'projetos partilhados' },
+    { value: '95+', label: 'escolas profissionais diferentes' },
   ]
 
   return (
