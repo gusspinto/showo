@@ -10,12 +10,12 @@
 }
 
 .hs-inner {
-  max-width: 560px;
+  max-width: 920px;
   margin: 0 auto;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: clamp(32px, 8vw, 72px);
+  gap: clamp(20px, 5vw, 56px);
   flex-wrap: wrap;
 }
 

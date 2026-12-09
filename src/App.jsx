@@ -25,6 +25,7 @@ import CookieConsent from './components/CookieConsent'
 import SplashScreen from './components/SplashScreen'
 import ReviewPopupModal from './components/dashboard/ReviewPopupModal'
 import FeedbackReplyModal from './components/FeedbackReplyModal'
+import VslWelcomeModal from './components/VslWelcomeModal'
 import { Analytics } from '@vercel/analytics/react'
 import { captureError } from './lib/errorTracking'
 import { trackPageview } from './lib/analytics'
@@ -283,12 +284,18 @@ function isPhoneInvalid(phone) {
 // Vídeo de boas-vindas (VSL), pedido pelo Pedro Simões na reunião de 03/12:
 // primeira coisa que a pessoa vê depois de entrar, antes de qualquer
 // pergunta de onboarding, para controlar a primeira impressão em vez de a
-// deixar ao acaso. O ficheiro ainda não existe no bucket quando este código
-// é escrito (o Gustavo ainda tem de o gravar), por isso, se o vídeo não
-// carregar (404, bucket vazio), a comporta marca-se como vista e deixa
-// passar em silêncio, em vez de bloquear toda a gente até o ficheiro
-// existir.
-const VSL_URL = `${supabaseUrl}/storage/v1/object/public/onboarding-vsl/welcome.mp4`
+// deixar ao acaso. Em clipes curtos por passo (decisão do Gustavo, 09/12),
+// não um vídeo único: skip bloqueado até ao fim de cada clipe, enchendo
+// durante a reprodução. Os ficheiros ainda não existem no bucket quando
+// este código é escrito (o Gustavo ainda tem de os gravar), por isso, se
+// um clipe não carregar (404, bucket vazio), a comporta marca-se como vista
+// e deixa passar em silêncio, em vez de bloquear toda a gente até os
+// ficheiros existirem.
+const VSL_CLIPS = [
+  { src: `${supabaseUrl}/storage/v1/object/public/onboarding-vsl/passo-1.mp4` },
+  { src: `${supabaseUrl}/storage/v1/object/public/onboarding-vsl/passo-2.mp4` },
+  { src: `${supabaseUrl}/storage/v1/object/public/onboarding-vsl/passo-3.mp4` },
+]
 
 // Desligado até o Gustavo gravar o vídeo. Código já pronto, mas needsVsl
 // nunca passa de false, por isso a comporta não aparece a ninguém.
@@ -319,30 +326,10 @@ function VSLGate({ children }) {
   if (videoFailed) return children
 
   return (
-    <div className="onboard-screen">
-      <div className="onboard-body">
-        <img src="/darkmode_icon_logo.png" alt="Showo" className="onboard-logo" />
-        <div className="onboard-head">
-          <h1 className="onboard-title">Antes de começares</h1>
-          <p className="onboard-subtitle">Um vídeo curto meu, antes de mexeres no teu projeto.</p>
-        </div>
-
-        <video
-          key={VSL_URL}
-          src={VSL_URL}
-          controls
-          autoPlay
-          playsInline
-          style={{ width: '100%', borderRadius: 12, background: '#000' }}
-          onError={() => setVideoFailed(true)}
-          onEnded={dismiss}
-        />
-
-        <button type="button" onClick={dismiss} disabled={dismissing} className="onboard-cta" style={{ marginTop: 16 }}>
-          {dismissing ? 'A continuar…' : 'Continuar'}
-        </button>
-      </div>
-    </div>
+    <>
+      <VslWelcomeModal clips={VSL_CLIPS} onComplete={dismiss} onError={() => setVideoFailed(true)} />
+      {children}
+    </>
   )
 }
 

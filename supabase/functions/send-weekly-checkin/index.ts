@@ -387,7 +387,7 @@ Deno.serve(async (req) => {
         const subjPick = <T,>(arr: T[]) => arr[currentStreak % arr.length]
         const subject = focus
           ? (hasHook
-              ? `Ainda não voltaste ao projeto ${focus.name}. ${views} ${views === 1 ? 'pessoa já viu' : 'pessoas já viram'}.`
+              ? `Ainda não voltaste ao projeto ${focus.name}, e ${views} ${views === 1 ? 'pessoa já o viu' : 'pessoas já o viram'}`
               : subjPick([
                   `Ainda não voltaste ao projeto ${focus.name}.`,
                   `${focus.name} continua igual à última vez.`,
@@ -395,10 +395,10 @@ Deno.serve(async (req) => {
                   `${focus.name} está à espera que voltes.`,
                 ]))
           : (hasHook
-              ? `O teu perfil está vazio. ${views} ${views === 1 ? 'pessoa já passou' : 'pessoas já passaram'} por lá.`
+              ? `O teu perfil está vazio, mas ${views} ${views === 1 ? 'pessoa já passou' : 'pessoas já passaram'} por lá`
               : (daysSinceSignup && daysSinceSignup > 0
                   ? subjPick([
-                      `A tua conta existe há ${daysSinceSignup} ${daysSinceSignup === 1 ? 'dia' : 'dias'}. Continua vazia.`,
+                      `A tua conta existe há ${daysSinceSignup} ${daysSinceSignup === 1 ? 'dia' : 'dias'} e continua vazia`,
                       `Já ${daysSinceSignup} ${daysSinceSignup === 1 ? 'dia' : 'dias'} sem nenhum projeto.`,
                       `${daysSinceSignup} ${daysSinceSignup === 1 ? 'dia' : 'dias'} de conta, zero projetos.`,
                       `Continua tudo por fazer há ${daysSinceSignup} ${daysSinceSignup === 1 ? 'dia' : 'dias'}.`,

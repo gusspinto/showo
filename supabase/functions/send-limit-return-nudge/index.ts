@@ -104,7 +104,7 @@ function buildEmail(firstName: string | undefined, featureLabel: string, unsubsc
     `<tr><td style="padding:0 0 18px;color:#f0f0f0;font-size:28px;line-height:1.25;font-weight:800;letter-spacing:-0.01em;">Deixaste o<br/>${esc(featureLabel)} a meio</td></tr>` +
     `<tr><td style="padding:0 0 10px;color:#cccccc;font-size:17px;line-height:1.5;font-weight:600;">Esgotaste o limite deste mês. O limite renova sozinho, mas não precisas de esperar.</td></tr>` +
     `<tr><td style="padding:0 0 28px;color:#999999;font-size:15px;line-height:1.6;">Com o Plus ou o Pro continuas agora mesmo, sem perder o fio ao que estavas a fazer.</td></tr>` +
-    cta(`${APP}/pricing`, 'Ver planos'),
+    cta(`${APP}/pricing`, 'Continuar sem esperar pelo próximo mês'),
     unsubscribeUrl,
   )
   return { subject, html }

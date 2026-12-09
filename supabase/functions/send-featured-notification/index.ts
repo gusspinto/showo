@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
             body: JSON.stringify({
               from: FROM,
               to: userData.user.email,
-              subject: `O destaque da semana rodou. Como voltar a aparecer`,
+              subject: `Como voltar a aparecer no destaque da semana`,
               html: buildRotationHtml({
                 firstName: profile?.full_name?.split(' ')[0],
                 projectName: proj.name,
