@@ -98,7 +98,22 @@ Deno.serve(async (req) => {
       const errText = await res.text()
       console.error('[generate-image] OpenAI error:', res.status, errText.slice(0, 500))
       await refundUsage()
-      return new Response(JSON.stringify({ error: 'Não foi possível gerar a imagem. Tenta novamente.' }), {
+
+      // 2026-12-10: a OpenAI bloqueia geração de personagens com direitos de
+      // autor reconhecíveis (ex: "Batman"), devolvendo sempre o mesmo
+      // moderation_blocked, repetir nunca resolve. Mensagem genérica
+      // escondia isto e fazia parecer um bug do Showo ("sem créditos").
+      let isModerationBlock = false
+      try {
+        const parsed = JSON.parse(errText)
+        isModerationBlock = parsed?.error?.code === 'moderation_blocked'
+      } catch { /* resposta não era JSON, segue com a mensagem genérica */ }
+
+      return new Response(JSON.stringify({
+        error: isModerationBlock
+          ? 'Este pedido foi bloqueado, provavelmente por nomear uma personagem com direitos de autor (ex: super-heróis, marcas conhecidas). Tenta descrever sem o nome próprio.'
+          : 'Não foi possível gerar a imagem. Tenta novamente.',
+      }), {
         status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
