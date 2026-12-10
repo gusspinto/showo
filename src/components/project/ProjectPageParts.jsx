@@ -1145,6 +1145,14 @@ export const MissionRow = memo(function MissionRow({ challenge, project, onImpro
     const max = calculateScore({ ...project, [challenge.field]: 'x'.repeat(challenge.threshold) }).score
     return Math.max(0, max - cur)
   })()
+  // Quando o score já está no teto de 100, preencher o campo não sobe
+  // mais nada (realGain fica 0), mas a missão continua a valer a pena
+  // (perfil mais completo). Mostrar "+0 XP" faria parecer que a missão
+  // é inútil, por isso aqui dizemos a razão real.
+  const atScoreCap  = (() => {
+    if (isCompleted) return false
+    return calculateScore(project).score >= 100
+  })()
 
   return (
     <div
@@ -1196,11 +1204,12 @@ export const MissionRow = memo(function MissionRow({ challenge, project, onImpro
       {/* Points badge */}
       <span style={{
         fontSize: 11, fontWeight: 700, flexShrink: 0, borderRadius: 999, padding: '2px 9px',
-        color: isCompleted ? 'var(--color-success)' : colors.blue,
-        background: isCompleted ? 'var(--color-success-subtle)' : 'var(--color-primary-subtle)',
-        border: `1px solid ${isCompleted ? 'var(--color-success-subtle)' : 'var(--color-primary-subtle)'}`,
+        whiteSpace: 'nowrap',
+        color: isCompleted ? 'var(--color-success)' : (atScoreCap ? colors.subtle : colors.blue),
+        background: isCompleted ? 'var(--color-success-subtle)' : (atScoreCap ? colors.bgAlt : 'var(--color-primary-subtle)'),
+        border: `1px solid ${isCompleted ? 'var(--color-success-subtle)' : (atScoreCap ? colors.border : 'var(--color-primary-subtle)')}`,
       }}>
-        {isCompleted ? <Check size={10} strokeWidth={3} /> : `+${realGain} XP`}
+        {isCompleted ? <Check size={10} strokeWidth={3} /> : (atScoreCap ? 'Score no máximo' : `+${realGain} XP`)}
       </span>
 
       {/* Action */}
