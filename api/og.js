@@ -16,7 +16,7 @@ const MIN_DESCRIPTION_LENGTH = 100
  * passar o mínimo, sem repetir se já for longa que chegue. */
 function ensureMinDescription(text, area) {
   const filler = [
-    `Portfolio criado na Showo, com progresso documentado ao longo do tempo${area ? ` na área de ${area}` : ''}.`,
+    `Portfolio criado no Showo, com progresso documentado ao longo do tempo${area ? ` na área de ${area}` : ''}.`,
     'Página pública para partilhar com professores, colegas e recrutadores.',
   ]
   let out = text
@@ -33,6 +33,15 @@ function esc(str) {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+}
+
+// JSON.stringify sozinho não escapa "<", por isso um campo controlado pelo
+// utilizador (nome do projeto, descrição, etc.) com "</script><script>...`
+// dentro fecha esta tag e corre HTML/JS arbitrário no browser de quem abrir
+// a página pública — stored XSS real, não só teórico. < mantém o JSON
+// válido (schema.org/JSON.parse interpretam-no de volta como "<").
+function jsonLdScript(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c')
 }
 
 export default async function handler(req, res) {
@@ -154,7 +163,7 @@ export default async function handler(req, res) {
 <!-- Favicon -->
 <link rel="icon" type="image/png" href="/icon.png"/>
 
-${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
+${jsonLd ? `<script type="application/ld+json">${jsonLdScript(jsonLd)}</script>` : ''}
 
 <link rel="stylesheet" crossorigin href="/assets/index.css"/>
 <script type="module" crossorigin src="/assets/index.js"></script>

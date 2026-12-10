@@ -56,11 +56,6 @@ const C = {
   glassStyle: { backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' },
 }
 
-// authenticated only has column-level SELECT grant on these (no email — that
-// comes from admin_get_users() instead) since migration 033; select('*')
-// fails outright and silently returns no rows.
-const PROFILE_COLUMNS = 'id, username, total_xp, created_at, full_name, bio, is_admin, banned_at, role, avatar_url, available_for_work, company, company_role, company_website, linkedin_url, looking_for, company_description, company_location, company_industry, company_size, skills, school, project_draft, signup_country, signup_city, signup_referrer, signup_utm_source, last_active_at, last_action, plan, account_type, organization_id, stripe_customer_id, occupation, phone, heard_from, intended_use, pap_timing, weekly_checkin_streak'
-
 const FETCH_PAGE_SIZE = 1000
 
 // O PostgREST tem um limite por omissão de 1000 linhas por pedido. Sem
@@ -2788,7 +2783,12 @@ export default function Admin() {
     setLoading(true)
     try {
       const [profilesRes, projectsRes, emailsRes, signupsRes, aiUsageRes, funnelRes] = await Promise.all([
-        fetchAllRows(supabase.from('profiles').select(PROFILE_COLUMNS).order('created_at', { ascending: false })),
+        // 2026-12-09: select direto à tabela usava os mesmos GRANTs amplos de
+        // authenticated que a correção de segurança do profiles fechou —
+        // qualquer conta não-admin conseguia pedir os mesmos campos (phone,
+        // is_admin, plan, stripe_customer_id, etc.) de QUALQUER utilizador,
+        // só por ter sessão iniciada. admin_get_all_profiles() é is_admin()-gated.
+        fetchAllRows(supabase.rpc('admin_get_all_profiles').order('created_at', { ascending: false })),
         fetchAllRows(supabase.from('projects').select('*').order('created_at', { ascending: false })),
         fetchAllRows(supabase.rpc('admin_get_users')),
         supabase.from('waitlist_signups').select('*').order('created_at', { ascending: false }).limit(100),

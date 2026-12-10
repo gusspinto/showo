@@ -47,28 +47,27 @@ export function AuthProvider({ children }) {
   const fetchProfile = useCallback(async (uid) => {
     if (!uid) { setProfile(null); setAiUsage({}); resetAnalytics(); return }
 
-    const PROFILE_SELECT = 'id, username, full_name, bio, is_admin, banned_at, role, avatar_url, available_for_work, linkedin_url, skills, monthly_report_opt_in, area, occupation, plan, phone, organization_id, account_type, signup_country, course, academic_year, last_active_at, tour_seen_at, featured_popup_seen_at, potential_popup_seen_at, featured_week_seen, plan_expires_at, review_popup_seen_at, whop_manage_url, vsl_seen_at'
-    const PROFILE_SELECT_LEGACY = 'id, username, full_name, bio, is_admin, banned_at, role, avatar_url, available_for_work, linkedin_url, skills, monthly_report_opt_in, area, occupation, plan, phone, last_active_at, tour_seen_at, featured_popup_seen_at, potential_popup_seen_at, featured_week_seen, plan_expires_at, review_popup_seen_at, whop_manage_url'
-
+    // 2026-12-09: antes era um select direto à tabela, com um fallback sem
+    // organization_id para quando a migração 056 ainda não tinha corrido.
+    // Essa migração está aplicada há muito, e o select direto deixou de
+    // conseguir ler colunas privadas (phone, plan, is_admin, etc.) depois de
+    // fechar o acesso de authenticated a qualquer linha que não seja a
+    // própria (ver migração de segurança profiles_select_lockdown) — por
+    // isso usa get_own_profile() (SECURITY DEFINER, só a linha de auth.uid()),
+    // mesmo padrão já usado por get_own_intent()/get_my_ics_token().
     const [profileRes, userRes] = await Promise.all([
-      supabase.from('profiles').select(PROFILE_SELECT).eq('id', uid).single(),
+      supabase.rpc('get_own_profile'),
       supabase.auth.getUser(),
     ])
     const meta = userRes.data?.user?.user_metadata ?? {}
     let data = profileRes.data
 
-    if (!data && profileRes.error && profileRes.error.code !== 'PGRST116') {
-      // Fallback sem organization_id — migration 056 pode ainda não estar aplicada
-      const { data: fallbackData, error: fallbackErr } = await supabase
-        .from('profiles').select(PROFILE_SELECT_LEGACY).eq('id', uid).single()
-      if (fallbackErr && fallbackErr.code !== 'PGRST116') {
-        // Erro real (400/rede/sessão a estabilizar logo após login). NÃO
-        // definir profile como null — isso deixava as páginas a fazer
-        // profile.role a rebentar ("algo correu mal"). Propaga para quem
-        // chama voltar a tentar.
-        throw fallbackErr
-      }
-      data = fallbackData ?? null
+    if (!data && profileRes.error) {
+      // Erro real (400/rede/sessão a estabilizar logo após login). NÃO
+      // definir profile como null — isso deixava as páginas a fazer
+      // profile.role a rebentar ("algo correu mal"). Propaga para quem
+      // chama voltar a tentar.
+      throw profileRes.error
     }
 
     if (!data) {
@@ -81,19 +80,20 @@ export function AuthProvider({ children }) {
       // (migração 100) → 403. As colunas têm de espelhar exatamente as do
       // trigger (id, full_name, role, avatar_url); `company`/`school` não
       // existem em profiles e faziam este INSERT rebentar sempre.
-      const PROFILE_COLS = 'id, username, full_name, bio, is_admin, banned_at, role, avatar_url, available_for_work, linkedin_url, skills, monthly_report_opt_in, area, plan'
-      const { data: created, error: createErr } = await supabase
+      // .select('id') chega aqui — o perfil completo vem a seguir por
+      // get_own_profile(), que lê colunas privadas que authenticated já não
+      // pode pedir num select direto (ver nota acima).
+      const { error: createErr } = await supabase
         .from('profiles')
         .insert({ id: uid, full_name: meta.full_name ?? meta.name ?? null, role: 'aluno', avatar_url: (meta.avatar_url ?? meta.picture ?? '').replace(/=s\d+-c$/, '=s400-c') || null })
-        .select(PROFILE_COLS)
+        .select('id')
         .single()
-      if (createErr?.code === '23505') {
-        // Corrida com o trigger (ou outra aba) — a linha já existe, relê.
-        const { data: reread } = await supabase.from('profiles').select(PROFILE_COLS).eq('id', uid).single()
+      if (createErr?.code === '23505' || !createErr) {
+        // Corrida com o trigger (ou outra aba) — a linha já existe (ou
+        // acabou de ser criada agora mesmo) — relê pela RPC.
+        const { data: reread } = await supabase.rpc('get_own_profile')
         data = reread
-      } else if (!createErr) {
-        data = created
-        if (data) localStorage.setItem(`showo_needs_role_${uid}`, '1')
+        if (!createErr && data) localStorage.setItem(`showo_needs_role_${uid}`, '1')
       }
     }
 
@@ -129,7 +129,7 @@ export function AuthProvider({ children }) {
           p_email: userRes.data?.user?.email,
         })
         if (regResult?.ok) {
-          const { data: refreshed } = await supabase.from('profiles').select('id, username, full_name, bio, is_admin, banned_at, role, avatar_url, available_for_work, linkedin_url, skills, monthly_report_opt_in, area, plan, phone, account_type, organization_id').eq('id', uid).single()
+          const { data: refreshed } = await supabase.rpc('get_own_profile')
           if (refreshed) data = refreshed
           await supabase.auth.updateUser({ data: { pending_class_code: null } })
         } else {
@@ -143,7 +143,7 @@ export function AuthProvider({ children }) {
           p_school: meta.pending_school ?? '',
         })
         if (!inviteErr) {
-          const { data: refreshed } = await supabase.from('profiles').select('id, username, full_name, bio, is_admin, banned_at, role, avatar_url, available_for_work, linkedin_url, skills, monthly_report_opt_in, area, plan, phone, account_type, organization_id').eq('id', uid).single()
+          const { data: refreshed } = await supabase.rpc('get_own_profile')
           if (refreshed) data = refreshed
           await supabase.auth.updateUser({ data: { pending_invite_code: null, pending_school: null } })
         } else {
@@ -153,7 +153,7 @@ export function AuthProvider({ children }) {
       if (meta.pending_partner_token) {
         const { error: partnerErr } = await supabase.rpc('claim_partner_company_invite', { p_token: meta.pending_partner_token })
         if (!partnerErr) {
-          const { data: refreshed } = await supabase.from('profiles').select('id, username, full_name, bio, is_admin, banned_at, role, avatar_url, available_for_work, linkedin_url, skills, monthly_report_opt_in, area, plan, phone, account_type, organization_id').eq('id', uid).single()
+          const { data: refreshed } = await supabase.rpc('get_own_profile')
           if (refreshed) data = refreshed
           await supabase.auth.updateUser({ data: { pending_partner_token: null } })
         } else {
