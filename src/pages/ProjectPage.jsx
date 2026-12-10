@@ -4714,14 +4714,16 @@ export default function ProjectPage() {
                     onClick={() => setShowTour(true)}
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      width: 'calc(100% - 32px)', margin: '12px 16px',
+                      width: 'calc(100% - 32px)', margin: '12px 16px', boxSizing: 'border-box',
                       background: 'none', border: `1px solid ${colors.border}`,
                       color: colors.muted, borderRadius: 'var(--radius-md)',
-                      padding: '9px 0', fontSize: 12, fontWeight: 700,
+                      padding: '9px 14px', fontSize: 12, fontWeight: 700,
+                      lineHeight: 1.35, textAlign: 'center',
                       cursor: 'pointer', fontFamily: 'inherit',
                     }}
                   >
-                    <HelpIcon size={14} /> Não sabes por onde começar? Rever o tour guiado
+                    <HelpIcon size={14} style={{ flexShrink: 0 }} />
+                    <span>Não sabes por onde começar? Rever o tour guiado</span>
                   </button>
                 )}
               </div>}
@@ -6307,15 +6309,17 @@ export default function ProjectPage() {
                     <button
                       onClick={() => setShowTour(true)}
                       style={{
-                        marginTop: 8, width: '100%',
+                        marginTop: 8, width: '100%', boxSizing: 'border-box',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                         background: 'none', border: `1px solid ${colors.border}`,
                         color: colors.muted, borderRadius: 'var(--radius-md)',
-                        padding: '9px 0', fontSize: 12, fontWeight: 700,
+                        padding: '9px 14px', fontSize: 12, fontWeight: 700,
+                        lineHeight: 1.35, textAlign: 'center',
                         cursor: 'pointer', fontFamily: 'inherit',
                       }}
                     >
-                      <HelpIcon size={14} /> Não sabes por onde começar? Rever o tour guiado
+                      <HelpIcon size={14} style={{ flexShrink: 0 }} />
+                      <span>Não sabes por onde começar? Rever o tour guiado</span>
                     </button>
                   )}
                 </div>
