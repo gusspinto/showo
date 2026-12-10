@@ -41,6 +41,7 @@ import { analyzeProject } from '../lib/analyzeProject'
 import { CheckCircleIcon as Check } from '@solar-icons/react/bold/check-circle'
 import { CloseIcon as X } from '@solar-icons/react/bold/close'
 import { RefreshCircleIcon as Loader } from '@solar-icons/react/bold/refresh-circle'
+import { QuestionCircleIcon as HelpIcon } from '@solar-icons/react/bold/question-circle'
 import { SquareAcademicCapIcon as GraduationCap } from '@solar-icons/react/bold/square-academic-cap'
 import { DisketteIcon as Save } from '@solar-icons/react/bold/diskette'
 import { DownloadIcon as Download } from '@solar-icons/react/bold/download'
@@ -4930,18 +4931,23 @@ export default function ProjectPage() {
             {/* Único sítio onde "rever o tour" faz sentido por si: quem está
                 perdido sobre como subir o score é exatamente quem precisa de
                 rever o tour, e o painel já existe, não acrescenta mais um
-                elemento novo à página. */}
+                elemento novo à página. Era um link de texto discreto demais
+                (o Gustavo não o encontrou sozinho em produção), passou a
+                botão com ícone, mesmo padrão visual dos outros botões
+                secundários da página. */}
             {isOwner && (
               <button
                 onClick={() => setShowTour(true)}
                 style={{
-                  background: 'none', border: 'none', color: colors.subtle,
-                  fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                  padding: '8px 4px 0', textAlign: 'center', textDecoration: 'underline',
-                  textUnderlineOffset: 2,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                  width: '100%', marginTop: 4,
+                  background: colors.bgAlt, border: `1px solid ${colors.border}`,
+                  color: colors.blue, borderRadius: 'var(--radius-md)',
+                  padding: '10px 14px', fontSize: 13, fontWeight: 700,
+                  cursor: 'pointer', fontFamily: 'inherit',
                 }}
               >
-                Não sabes por onde começar? Rever o tour guiado
+                <HelpIcon size={15} /> Não sabes por onde começar? Rever o tour guiado
               </button>
             )}
           </div>}
