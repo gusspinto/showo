@@ -4715,8 +4715,8 @@ export default function ProjectPage() {
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                       width: 'calc(100% - 32px)', margin: '12px 16px', boxSizing: 'border-box',
-                      background: 'none', border: `1px solid ${colors.border}`,
-                      color: colors.muted, borderRadius: 'var(--radius-md)',
+                      background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)',
+                      color: '#5a9ff5', borderRadius: 'var(--radius-md)',
                       padding: '9px 14px', fontSize: 12, fontWeight: 700,
                       lineHeight: 1.35, textAlign: 'center',
                       cursor: 'pointer', fontFamily: 'inherit',
@@ -6237,9 +6237,9 @@ export default function ProjectPage() {
               onClick={() => navigate(`/projeto/${project.slug}/diario`)}
               style={{
                 display: 'flex', alignItems: 'center', gap: 8,
-                width: '100%', padding: '8px 10px', borderRadius: 'var(--radius-md)',
-                background: 'transparent', border: `1px solid ${colors.glassBorder}`,
-                color: colors.subtle, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                width: '100%', padding: '9px 10px', borderRadius: 'var(--radius-md)',
+                background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.2)',
+                color: '#f59e0b', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
               }}
             >
               <BookOpen size={13} /> Abrir diário do projeto
@@ -6311,8 +6311,8 @@ export default function ProjectPage() {
                       style={{
                         marginTop: 8, width: '100%', boxSizing: 'border-box',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                        background: 'none', border: `1px solid ${colors.border}`,
-                        color: colors.muted, borderRadius: 'var(--radius-md)',
+                        background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)',
+                        color: '#5a9ff5', borderRadius: 'var(--radius-md)',
                         padding: '9px 14px', fontSize: 12, fontWeight: 700,
                         lineHeight: 1.35, textAlign: 'center',
                         cursor: 'pointer', fontFamily: 'inherit',
