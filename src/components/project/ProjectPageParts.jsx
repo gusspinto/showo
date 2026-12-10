@@ -1936,7 +1936,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   }
 
   const tech = (project.technologies || '')
-    .split(/[,\n•\-]+/).map(t => t.trim()).filter(t => t.length > 0 && t.length < 40)
+    .split(/[,\n•]+/).map(t => t.trim().replace(/^-\s*/, '')).filter(t => t.length > 0 && t.length < 40)
 
   const features = (project.features || '')
     .split(/\n/).map(f => f.trim().replace(/^[-•*]\s*/, '')).filter(f => f.length > 1)
@@ -2617,12 +2617,12 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   {(project.name || '?')[0].toUpperCase()}
                 </div>
                 {/* Tech pills strip at bottom */}
-                {project.technologies && (
+                {tech.length > 0 && (
                   <div style={{
                     position: 'absolute', bottom: 18, left: 28, right: 28,
                     display: 'flex', gap: 6, flexWrap: 'wrap',
                   }}>
-                    {project.technologies.split(',').slice(0, 5).map(t => t.trim()).filter(Boolean).map(t => (
+                    {tech.slice(0, 5).map(t => (
                       <span key={t} style={{
                         fontSize: 10, fontWeight: 600, letterSpacing: '0.05em',
                         padding: '3px 8px', borderRadius: 6,
