@@ -35,7 +35,7 @@ const APP = 'https://showo.pt'
 const EMAIL_TYPE = 'campaign_gta_giveaway_2'
 const PREV_EMAIL_TYPE = 'campaign_gta_giveaway'
 const INTERNAL_EMAILS = new Set(['guspintobusiness@gmail.com', 'brunosilva.smd@gmail.com'])
-const DRAW_DATE_LABEL = '19 de dezembro'
+const DRAW_DATE_LABEL = '31 de dezembro'
 
 function esc(v: unknown) {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
