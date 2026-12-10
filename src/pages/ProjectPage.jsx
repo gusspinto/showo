@@ -4302,6 +4302,22 @@ export default function ProjectPage() {
                   {project.views ?? 0}
                 </span>
               </div>
+              {/* Equivalente mobile do botão junto ao score ring (abaixo),
+                  que fica escondido neste breakpoint via .proj-score-abs. */}
+              {isOwner && !isProfessor && (
+                <button
+                  onClick={() => setShowTour(true)}
+                  title="Rever o tour guiado"
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
+                    background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)',
+                    color: '#5a9ff5', cursor: 'pointer', padding: 0,
+                  }}
+                >
+                  <HelpIcon size={12} />
+                </button>
+              )}
             </div>
           </div>
 
@@ -4322,6 +4338,26 @@ export default function ProjectPage() {
             }}>
               {level.label}
             </div>
+            {/* Pedido do Gustavo (10/12): o botão de rever o tour já tinha
+                sido movido 2x por falta de descoberta (dentro de Missões,
+                depois dentro de "Como subir o score", ambos atrás de um
+                toque extra). Aqui, junto ao círculo do score, é a primeira
+                coisa que se vê ao abrir o projeto, sem precisar de abrir
+                nada. Mantém-se também nos outros 2 sítios. */}
+            {isOwner && (
+              <button
+                onClick={() => setShowTour(true)}
+                title="Rever o tour guiado"
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  width: 24, height: 24, borderRadius: '50%',
+                  background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)',
+                  color: '#5a9ff5', cursor: 'pointer', padding: 0, marginTop: 2,
+                }}
+              >
+                <HelpIcon size={13} />
+              </button>
+            )}
           </div>
           )}
           </div>{/* end flex row */}
