@@ -242,7 +242,7 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const MAX_SENT_PER_RUN = 3
+      const MAX_SENT_PER_RUN = 20
 
       // Mesma dedup com paginação explícita das outras campanhas (o Max
       // Rows do projeto ignora .limit() maior, ver lição de 27/11).
