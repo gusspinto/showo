@@ -242,7 +242,7 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const MAX_SENT_PER_RUN = 40
+      const MAX_SENT_PER_RUN = 3
 
       // Mesma dedup com paginação explícita das outras campanhas (o Max
       // Rows do projeto ignora .limit() maior, ver lição de 27/11).
@@ -260,14 +260,18 @@ Deno.serve(async (req) => {
         return set
       }
 
+      console.log('[gta-campaign-2] a carregar dedup...')
       const receivedFirst = await loadUserIdSet(PREV_EMAIL_TYPE)
       const alreadySentSecond = await loadUserIdSet(EMAIL_TYPE)
+      console.log(`[gta-campaign-2] dedup carregado: receivedFirst=${receivedFirst.size} alreadySentSecond=${alreadySentSecond.size}`)
 
       let page = 1
       const perPage = 200
       outer: for (;;) {
+        console.log(`[gta-campaign-2] a listar página ${page}...`)
         const { data: pageData, error: listErr } = await supabase.auth.admin.listUsers({ page, perPage })
         if (listErr) throw listErr
+        console.log(`[gta-campaign-2] página ${page} carregada: ${pageData?.users?.length ?? 0} users`)
         if (!pageData?.users?.length) break
 
         const ids = pageData.users.map(u => u.id)
@@ -291,11 +295,13 @@ Deno.serve(async (req) => {
             if (profile?.is_admin) { skipped++; continue }
             if (profile?.marketing_campaign_opted_out) { skipped++; continue }
 
+            console.log(`[gta-campaign-2] a processar ${u.email}...`)
             const segment = await segmentFor(u.id)
             const unsubSig = await signUserId(u.id, cronSecret)
             const unsubscribeUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/campaign-unsubscribe?u=${u.id}&sig=${unsubSig}`
             const dashboardLink = await buildDashboardLink(supabase, u.email)
             const html = buildHtml({ segment, unsubscribeUrl, entryCount, dashboardLink })
+            console.log(`[gta-campaign-2] link pronto para ${u.email}, a enviar via Resend...`)
 
             const res = await sendWithRetry({
               from: FROM,
