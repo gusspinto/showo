@@ -4707,6 +4707,23 @@ export default function ProjectPage() {
                     </button>
                   )
                 })}
+                {/* Mesmo botão da versão desktop (sidebar "Como aumentar o
+                    score"), equivalente aqui no painel mobile. */}
+                {isOwner && (
+                  <button
+                    onClick={() => setShowTour(true)}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                      width: 'calc(100% - 32px)', margin: '12px 16px',
+                      background: 'none', border: `1px solid ${colors.border}`,
+                      color: colors.muted, borderRadius: 'var(--radius-md)',
+                      padding: '9px 0', fontSize: 12, fontWeight: 700,
+                      cursor: 'pointer', fontFamily: 'inherit',
+                    }}
+                  >
+                    <HelpIcon size={14} /> Não sabes por onde começar? Rever o tour guiado
+                  </button>
+                )}
               </div>}
             </div>
           )
@@ -4928,28 +4945,6 @@ export default function ProjectPage() {
             {sortedChallenges.map(c => (
               <MissionRow key={c.id} challenge={c} project={project} onImprove={openContentEditor} isOwner={isOwner} />
             ))}
-            {/* Único sítio onde "rever o tour" faz sentido por si: quem está
-                perdido sobre como subir o score é exatamente quem precisa de
-                rever o tour, e o painel já existe, não acrescenta mais um
-                elemento novo à página. Era um link de texto discreto demais
-                (o Gustavo não o encontrou sozinho em produção), passou a
-                botão com ícone, mesmo padrão visual dos outros botões
-                secundários da página. */}
-            {isOwner && (
-              <button
-                onClick={() => setShowTour(true)}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                  width: '100%', marginTop: 4,
-                  background: colors.bgAlt, border: `1px solid ${colors.border}`,
-                  color: colors.blue, borderRadius: 'var(--radius-md)',
-                  padding: '10px 14px', fontSize: 13, fontWeight: 700,
-                  cursor: 'pointer', fontFamily: 'inherit',
-                }}
-              >
-                <HelpIcon size={15} /> Não sabes por onde começar? Rever o tour guiado
-              </button>
-            )}
           </div>}
           </div>
           )
@@ -6302,6 +6297,25 @@ export default function ProjectPage() {
                       style={{ marginTop: 14, width: '100%', background: 'var(--color-primary-subtle)', border: '1px solid var(--color-primary-subtle)', color: '#5a9ff5', borderRadius: 'var(--radius-md)', padding: '9px 0', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
                     >
                       <span style={{display:'flex',alignItems:'center',gap:6,justifyContent:'center'}}>Ver missões <ChevronDown size={14} /></span>
+                    </button>
+                  )}
+                  {/* Movido de dentro do painel de Missões (estava escondido
+                      atrás de 2 cliques, o Gustavo não o encontrou sozinho em
+                      produção) para aqui, "Como aumentar o score", que fica
+                      sempre visível sem precisar de expandir nada. */}
+                  {isOwner && (
+                    <button
+                      onClick={() => setShowTour(true)}
+                      style={{
+                        marginTop: 8, width: '100%',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        background: 'none', border: `1px solid ${colors.border}`,
+                        color: colors.muted, borderRadius: 'var(--radius-md)',
+                        padding: '9px 0', fontSize: 12, fontWeight: 700,
+                        cursor: 'pointer', fontFamily: 'inherit',
+                      }}
+                    >
+                      <HelpIcon size={14} /> Não sabes por onde começar? Rever o tour guiado
                     </button>
                   )}
                 </div>
