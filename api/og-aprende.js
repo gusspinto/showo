@@ -23,6 +23,13 @@ function esc(str) {
     .replace(/>/g, '&gt;')
 }
 
+// Mesmo padrão de segurança de api/og.js: JSON.stringify sozinho não
+// escapa "<", o que fecharia esta tag se o conteúdo alguma vez deixar de
+// ser estático. < mantém o JSON válido.
+function jsonLdScript(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c')
+}
+
 export default function handler(req, res) {
   const canonical = `${BASE}/aprende`
   const jsonLd = {
@@ -66,7 +73,7 @@ export default function handler(req, res) {
 <!-- Favicon -->
 <link rel="icon" type="image/png" href="/icon.png"/>
 
-<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+<script type="application/ld+json">${jsonLdScript(jsonLd)}</script>
 
 <link rel="stylesheet" crossorigin href="/assets/index.css"/>
 <script type="module" crossorigin src="/assets/index.js"></script>

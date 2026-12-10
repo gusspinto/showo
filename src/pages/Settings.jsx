@@ -428,7 +428,11 @@ export default function Settings() {
   useEffect(() => {
     if (!user) return
     setFullName(user.user_metadata?.full_name ?? '')
-    supabase.from('profiles').select('username, bio, role, avatar_url, monthly_report_opt_in, company, company_role, company_website, linkedin_url, looking_for, company_description, company_location, company_industry, company_size, skills, area, occupation, phone, notify_newsletter, notify_marketing, notify_product_updates, notify_project_activity, profile_visibility, show_email_publicly, weekly_recap_email_opt_in').eq('id', user.id).single().then(({ data }) => {
+    // get_own_profile() (SECURITY DEFINER, só a linha do próprio) — um select
+    // direto já não consegue ler phone/notify_*/show_email_publicly/etc.
+    // depois da correção de segurança que fechou authenticated a essas
+    // colunas de outras linhas (ver AuthContext.jsx).
+    supabase.rpc('get_own_profile').then(({ data }) => {
       if (data) {
         setUsername(data.username ?? '')
         setOriginalUsername(data.username ?? '')
