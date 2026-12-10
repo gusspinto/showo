@@ -1139,20 +1139,19 @@ export const MissionRow = memo(function MissionRow({ challenge, project, onImpro
   const val         = String(project[challenge.field] || '').trim()
   const progress    = Math.min(val.length / challenge.threshold, 1)
   const ChalIcon    = challenge.icon
-  const realGain    = (() => {
-    if (isCompleted) return challenge.scoreGain
-    const cur = calculateScore(project).score
-    const max = calculateScore({ ...project, [challenge.field]: 'x'.repeat(challenge.threshold) }).score
-    return Math.max(0, max - cur)
-  })()
-  // Quando o score já está no teto de 100, preencher o campo não sobe
-  // mais nada (realGain fica 0), mas a missão continua a valer a pena
-  // (perfil mais completo). Mostrar "+0 XP" faria parecer que a missão
-  // é inútil, por isso aqui dizemos a razão real.
-  const atScoreCap  = (() => {
-    if (isCompleted) return false
-    return calculateScore(project).score >= 100
-  })()
+  // Nota: antes simulava-se o preenchimento com 'x'.repeat(threshold) e
+  // media-se a diferença de calculateScore(). Isso dava sempre +0 XP,
+  // mesmo longe do teto de 100, porque uma string de "x" repetido é
+  // apanhada pelo próprio filtro anti-spam (looksLikeSpam) como gibberish
+  // e por isso ignorada no cálculo. Calculamos a real margem diretamente,
+  // sem simular texto nenhum: o ganho de cada campo é fixo (scoreGain),
+  // só é limitado pelo que falta até ao teto de 100.
+  const cur         = calculateScore(project).score
+  const realGain    = isCompleted ? challenge.scoreGain : Math.min(challenge.scoreGain, Math.max(0, 100 - cur))
+  // Caso raro (hoje, nenhum projeto chega lá): score já no teto de 100,
+  // preencher o campo não sobe mais nada. Mostrar "+0 XP" faria parecer
+  // que a missão é inútil, por isso aqui dizemos a razão real.
+  const atScoreCap  = !isCompleted && cur >= 100
 
   return (
     <div
