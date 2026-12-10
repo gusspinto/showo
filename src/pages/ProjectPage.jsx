@@ -4927,6 +4927,23 @@ export default function ProjectPage() {
             {sortedChallenges.map(c => (
               <MissionRow key={c.id} challenge={c} project={project} onImprove={openContentEditor} isOwner={isOwner} />
             ))}
+            {/* Único sítio onde "rever o tour" faz sentido por si: quem está
+                perdido sobre como subir o score é exatamente quem precisa de
+                rever o tour, e o painel já existe, não acrescenta mais um
+                elemento novo à página. */}
+            {isOwner && (
+              <button
+                onClick={() => setShowTour(true)}
+                style={{
+                  background: 'none', border: 'none', color: colors.subtle,
+                  fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                  padding: '8px 4px 0', textAlign: 'center', textDecoration: 'underline',
+                  textUnderlineOffset: 2,
+                }}
+              >
+                Não sabes por onde começar? Rever o tour guiado
+              </button>
+            )}
           </div>}
           </div>
           )
