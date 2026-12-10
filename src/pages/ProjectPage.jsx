@@ -41,7 +41,6 @@ import { analyzeProject } from '../lib/analyzeProject'
 import { CheckCircleIcon as Check } from '@solar-icons/react/bold/check-circle'
 import { CloseIcon as X } from '@solar-icons/react/bold/close'
 import { RefreshCircleIcon as Loader } from '@solar-icons/react/bold/refresh-circle'
-import { QuestionCircleIcon as HelpIcon } from '@solar-icons/react/bold/question-circle'
 import { SquareAcademicCapIcon as GraduationCap } from '@solar-icons/react/bold/square-academic-cap'
 import { DisketteIcon as Save } from '@solar-icons/react/bold/diskette'
 import { DownloadIcon as Download } from '@solar-icons/react/bold/download'
@@ -3751,22 +3750,6 @@ export default function ProjectPage() {
               >
                 <Settings size={15} /> Editar
               </button>
-              <button
-                onClick={() => setShowTour(true)}
-                style={{
-                  background: 'none',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--color-text-secondary)',
-                  borderRadius: 'var(--radius-md)', padding: '8px 10px',
-                  fontSize: 13, fontWeight: 600,
-                  cursor: 'pointer', fontFamily: 'inherit',
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  transition: 'background 0.15s',
-                }}
-                title="Rever o tour guiado deste projeto"
-              >
-                <HelpIcon size={15} />
-              </button>
             </>
           )}
           {!isOwner && collaboratorSections !== null && (
@@ -4749,24 +4732,6 @@ export default function ProjectPage() {
           </button>
         )}
 
-        {/* Mesmo motivo do botão do diário acima: no desktop o "Rever tour"
-            vive na navbar (.proj-nav-btns, escondida no mobile via CSS),
-            por isso precisa do mesmo equivalente aqui para quem só usa mobile. */}
-        {isOwner && (
-          <button
-            onClick={() => setShowTour(true)}
-            className="proj-mobile-only"
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              width: '100%', padding: '12px 16px', borderRadius: 'var(--radius-md)',
-              background: 'var(--color-bg-alt)', border: '1px solid var(--color-border)',
-              color: 'var(--color-text-secondary)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
-              marginBottom: 14,
-            }}
-          >
-            <HelpIcon size={15} /> Rever o tour guiado
-          </button>
-        )}
 
         </div>{/* end melhorar tab section */}
 
@@ -4962,6 +4927,23 @@ export default function ProjectPage() {
             {sortedChallenges.map(c => (
               <MissionRow key={c.id} challenge={c} project={project} onImprove={openContentEditor} isOwner={isOwner} />
             ))}
+            {/* Único sítio onde "rever o tour" faz sentido por si: quem está
+                perdido sobre como subir o score é exatamente quem precisa de
+                rever o tour, e o painel já existe, não acrescenta mais um
+                elemento novo à página. */}
+            {isOwner && (
+              <button
+                onClick={() => setShowTour(true)}
+                style={{
+                  background: 'none', border: 'none', color: colors.subtle,
+                  fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                  padding: '8px 4px 0', textAlign: 'center', textDecoration: 'underline',
+                  textUnderlineOffset: 2,
+                }}
+              >
+                Não sabes por onde começar? Rever o tour guiado
+              </button>
+            )}
           </div>}
           </div>
           )

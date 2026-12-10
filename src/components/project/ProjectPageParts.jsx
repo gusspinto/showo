@@ -1139,12 +1139,19 @@ export const MissionRow = memo(function MissionRow({ challenge, project, onImpro
   const val         = String(project[challenge.field] || '').trim()
   const progress    = Math.min(val.length / challenge.threshold, 1)
   const ChalIcon    = challenge.icon
-  const realGain    = (() => {
-    if (isCompleted) return challenge.scoreGain
-    const cur = calculateScore(project).score
-    const max = calculateScore({ ...project, [challenge.field]: 'x'.repeat(challenge.threshold) }).score
-    return Math.max(0, max - cur)
-  })()
+  // Nota: antes simulava-se o preenchimento com 'x'.repeat(threshold) e
+  // media-se a diferença de calculateScore(). Isso dava sempre +0 XP,
+  // mesmo longe do teto de 100, porque uma string de "x" repetido é
+  // apanhada pelo próprio filtro anti-spam (looksLikeSpam) como gibberish
+  // e por isso ignorada no cálculo. Calculamos a real margem diretamente,
+  // sem simular texto nenhum: o ganho de cada campo é fixo (scoreGain),
+  // só é limitado pelo que falta até ao teto de 100.
+  const cur         = calculateScore(project).score
+  const realGain    = isCompleted ? challenge.scoreGain : Math.min(challenge.scoreGain, Math.max(0, 100 - cur))
+  // Caso raro (hoje, nenhum projeto chega lá): score já no teto de 100,
+  // preencher o campo não sobe mais nada. Mostrar "+0 XP" faria parecer
+  // que a missão é inútil, por isso aqui dizemos a razão real.
+  const atScoreCap  = !isCompleted && cur >= 100
 
   return (
     <div
@@ -1196,11 +1203,12 @@ export const MissionRow = memo(function MissionRow({ challenge, project, onImpro
       {/* Points badge */}
       <span style={{
         fontSize: 11, fontWeight: 700, flexShrink: 0, borderRadius: 999, padding: '2px 9px',
-        color: isCompleted ? 'var(--color-success)' : colors.blue,
-        background: isCompleted ? 'var(--color-success-subtle)' : 'var(--color-primary-subtle)',
-        border: `1px solid ${isCompleted ? 'var(--color-success-subtle)' : 'var(--color-primary-subtle)'}`,
+        whiteSpace: 'nowrap',
+        color: isCompleted ? 'var(--color-success)' : (atScoreCap ? colors.subtle : colors.blue),
+        background: isCompleted ? 'var(--color-success-subtle)' : (atScoreCap ? colors.bgAlt : 'var(--color-primary-subtle)'),
+        border: `1px solid ${isCompleted ? 'var(--color-success-subtle)' : (atScoreCap ? colors.border : 'var(--color-primary-subtle)')}`,
       }}>
-        {isCompleted ? <Check size={10} strokeWidth={3} /> : `+${realGain} XP`}
+        {isCompleted ? <Check size={10} strokeWidth={3} /> : (atScoreCap ? 'Score no máximo' : `+${realGain} XP`)}
       </span>
 
       {/* Action */}
