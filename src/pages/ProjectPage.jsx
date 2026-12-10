@@ -41,6 +41,7 @@ import { analyzeProject } from '../lib/analyzeProject'
 import { CheckCircleIcon as Check } from '@solar-icons/react/bold/check-circle'
 import { CloseIcon as X } from '@solar-icons/react/bold/close'
 import { RefreshCircleIcon as Loader } from '@solar-icons/react/bold/refresh-circle'
+import { QuestionCircleIcon as HelpIcon } from '@solar-icons/react/bold/question-circle'
 import { SquareAcademicCapIcon as GraduationCap } from '@solar-icons/react/bold/square-academic-cap'
 import { DisketteIcon as Save } from '@solar-icons/react/bold/diskette'
 import { DownloadIcon as Download } from '@solar-icons/react/bold/download'
@@ -4301,6 +4302,22 @@ export default function ProjectPage() {
                   {project.views ?? 0}
                 </span>
               </div>
+              {/* Equivalente mobile do botão junto ao score ring (abaixo),
+                  que fica escondido neste breakpoint via .proj-score-abs. */}
+              {isOwner && !isProfessor && (
+                <button
+                  onClick={() => setShowTour(true)}
+                  title="Rever o tour guiado"
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
+                    background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)',
+                    color: '#5a9ff5', cursor: 'pointer', padding: 0,
+                  }}
+                >
+                  <HelpIcon size={12} />
+                </button>
+              )}
             </div>
           </div>
 
@@ -4321,6 +4338,26 @@ export default function ProjectPage() {
             }}>
               {level.label}
             </div>
+            {/* Pedido do Gustavo (10/12): o botão de rever o tour já tinha
+                sido movido 2x por falta de descoberta (dentro de Missões,
+                depois dentro de "Como subir o score", ambos atrás de um
+                toque extra). Aqui, junto ao círculo do score, é a primeira
+                coisa que se vê ao abrir o projeto, sem precisar de abrir
+                nada. Mantém-se também nos outros 2 sítios. */}
+            {isOwner && (
+              <button
+                onClick={() => setShowTour(true)}
+                title="Rever o tour guiado"
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  width: 24, height: 24, borderRadius: '50%',
+                  background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)',
+                  color: '#5a9ff5', cursor: 'pointer', padding: 0, marginTop: 2,
+                }}
+              >
+                <HelpIcon size={13} />
+              </button>
+            )}
           </div>
           )}
           </div>{/* end flex row */}
@@ -4706,6 +4743,25 @@ export default function ProjectPage() {
                     </button>
                   )
                 })}
+                {/* Mesmo botão da versão desktop (sidebar "Como aumentar o
+                    score"), equivalente aqui no painel mobile. */}
+                {isOwner && (
+                  <button
+                    onClick={() => setShowTour(true)}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                      width: 'calc(100% - 32px)', margin: '12px 16px', boxSizing: 'border-box',
+                      background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)',
+                      color: '#5a9ff5', borderRadius: 'var(--radius-md)',
+                      padding: '9px 14px', fontSize: 12, fontWeight: 700,
+                      lineHeight: 1.35, textAlign: 'center',
+                      cursor: 'pointer', fontFamily: 'inherit',
+                    }}
+                  >
+                    <HelpIcon size={14} style={{ flexShrink: 0 }} />
+                    <span>Não sabes por onde começar? Rever o tour guiado</span>
+                  </button>
+                )}
               </div>}
             </div>
           )
@@ -4927,23 +4983,6 @@ export default function ProjectPage() {
             {sortedChallenges.map(c => (
               <MissionRow key={c.id} challenge={c} project={project} onImprove={openContentEditor} isOwner={isOwner} />
             ))}
-            {/* Único sítio onde "rever o tour" faz sentido por si: quem está
-                perdido sobre como subir o score é exatamente quem precisa de
-                rever o tour, e o painel já existe, não acrescenta mais um
-                elemento novo à página. */}
-            {isOwner && (
-              <button
-                onClick={() => setShowTour(true)}
-                style={{
-                  background: 'none', border: 'none', color: colors.subtle,
-                  fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                  padding: '8px 4px 0', textAlign: 'center', textDecoration: 'underline',
-                  textUnderlineOffset: 2,
-                }}
-              >
-                Não sabes por onde começar? Rever o tour guiado
-              </button>
-            )}
           </div>}
           </div>
           )
@@ -6234,9 +6273,9 @@ export default function ProjectPage() {
               onClick={() => navigate(`/projeto/${project.slug}/diario`)}
               style={{
                 display: 'flex', alignItems: 'center', gap: 8,
-                width: '100%', padding: '8px 10px', borderRadius: 'var(--radius-md)',
-                background: 'transparent', border: `1px solid ${colors.glassBorder}`,
-                color: colors.subtle, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                width: '100%', padding: '9px 10px', borderRadius: 'var(--radius-md)',
+                background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.2)',
+                color: '#f59e0b', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
               }}
             >
               <BookOpen size={13} /> Abrir diário do projeto
@@ -6296,6 +6335,27 @@ export default function ProjectPage() {
                       style={{ marginTop: 14, width: '100%', background: 'var(--color-primary-subtle)', border: '1px solid var(--color-primary-subtle)', color: '#5a9ff5', borderRadius: 'var(--radius-md)', padding: '9px 0', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
                     >
                       <span style={{display:'flex',alignItems:'center',gap:6,justifyContent:'center'}}>Ver missões <ChevronDown size={14} /></span>
+                    </button>
+                  )}
+                  {/* Movido de dentro do painel de Missões (estava escondido
+                      atrás de 2 cliques, o Gustavo não o encontrou sozinho em
+                      produção) para aqui, "Como aumentar o score", que fica
+                      sempre visível sem precisar de expandir nada. */}
+                  {isOwner && (
+                    <button
+                      onClick={() => setShowTour(true)}
+                      style={{
+                        marginTop: 8, width: '100%', boxSizing: 'border-box',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)',
+                        color: '#5a9ff5', borderRadius: 'var(--radius-md)',
+                        padding: '9px 14px', fontSize: 12, fontWeight: 700,
+                        lineHeight: 1.35, textAlign: 'center',
+                        cursor: 'pointer', fontFamily: 'inherit',
+                      }}
+                    >
+                      <HelpIcon size={14} style={{ flexShrink: 0 }} />
+                      <span>Não sabes por onde começar? Rever o tour guiado</span>
                     </button>
                   )}
                 </div>
