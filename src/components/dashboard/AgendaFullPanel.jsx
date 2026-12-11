@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { RefreshCircleIcon as CalendarSync } from '@solar-icons/react/bold/refresh-circle'
+import { AddCircleIcon as PlusCircle } from '@solar-icons/react/bold/add-circle'
 import { AltArrowLeftIcon as ChevronLeft } from '@solar-icons/react/bold/alt-arrow-left'
 import { AltArrowRightIcon as ChevronRight } from '@solar-icons/react/bold/alt-arrow-right'
 import MonthCalendar, { eventTypeColor, EVENT_TYPE_LABELS, EventTypeIcon } from './MonthCalendar'
@@ -145,6 +146,8 @@ function ListView({ events, onEventClick }) {
 }
 
 export default function AgendaFullPanel({ events = [], onAddReminder, onEventClick, onSync }) {
+  const handleAdd = () => onAddReminder?.(new Date())
+
   const [view, setView] = useState('month')
   const [filter, setFilter] = useState('all')
 
@@ -171,6 +174,9 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
           </div>
           <button className="sdb-sync-btn" onClick={onSync}>
             <CalendarSync size={14} /> Sincronizar
+          </button>
+          <button className="agfull-add-btn" onClick={handleAdd}>
+            <PlusCircle size={15} /> Novo lembrete
           </button>
         </div>
       </header>
