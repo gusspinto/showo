@@ -162,6 +162,7 @@ export default function StudentDashboard({ user, profile }) {
   const [pendingTasks, setPendingTasks] = useState([])
   const [completions, setCompletions] = useState([])
   const [reminders, setReminders] = useState([])
+  const [reminderCats, setReminderCats] = useState([])
   const [myInterests, setMyInterests] = useState([])
   const [icsToken, setIcsToken] = useState(null)
   const [orgName, setOrgName] = useState(null)
@@ -480,6 +481,21 @@ export default function StudentDashboard({ user, profile }) {
       .then(({ data }) => { if (data) setRecaps(data) })
   }, [user.id])
 
+  // Categorias próprias de lembrete (nome + cor escolhida), pedido do
+  // Gustavo 11/12. Recarregada sempre que o modal cria/edita/elimina uma,
+  // para o calendário mostrar sempre a cor atual, não só no momento em
+  // que a página abriu.
+  const loadReminderCats = useCallback(() => {
+    supabase.from('reminder_categories').select('id, name, color').eq('user_id', user.id).order('name')
+      .then(({ data }) => { if (data) setReminderCats(data) })
+  }, [user.id])
+
+  const reminderCatColors = useMemo(() => {
+    const map = {}
+    reminderCats.forEach(c => { map[c.name] = c.color })
+    return map
+  }, [reminderCats])
+
   /* ── Lembretes pessoais + token do feed ICS ── */
   useEffect(() => {
     supabase.from('personal_reminders')
@@ -487,6 +503,8 @@ export default function StudentDashboard({ user, profile }) {
       .eq('user_id', user.id).eq('done', false)
       .order('reminder_date', { ascending: true })
       .then(({ data }) => { if (data) setReminders(data) })
+
+    loadReminderCats()
 
     supabase.rpc('get_my_ics_token')
       .then(({ data }) => { if (data) setIcsToken(data) })
@@ -596,7 +614,7 @@ export default function StudentDashboard({ user, profile }) {
       if (t.due_date) list.push({ id: `t-${t.id}`, date: t.due_date, type: 'task', title: t.title, subtitle: t.classes?.name })
     })
     reminders.forEach(r => {
-      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null, time: r.reminder_time ? r.reminder_time.slice(0, 5) : null, category: r.category || null })
+      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null, time: r.reminder_time ? r.reminder_time.slice(0, 5) : null, category: r.category || null, categoryColor: r.category ? reminderCatColors[r.category] : null })
     })
     projects.forEach(p => {
       if (p.defense_date) list.push({ id: `d-${p.id}`, date: p.defense_date, type: 'defense', title: `Defesa — ${p.name}`, slug: p.slug })
@@ -608,7 +626,7 @@ export default function StudentDashboard({ user, profile }) {
       return (a.time || '99:99').localeCompare(b.time || '99:99')
     })
     return list
-  }, [pendingTasks, reminders, projects])
+  }, [pendingTasks, reminders, projects, reminderCatColors])
 
   /* Últimos 7 dias: houve trabalho registado? Não é uma pontuação, é um
      espelho — mostra ao aluno o padrão dele. */
@@ -805,6 +823,7 @@ export default function StudentDashboard({ user, profile }) {
           initialDate={showAddReminder instanceof Date ? showAddReminder : new Date()}
           onClose={() => setShowAddReminder(null)}
           onCreated={r => setReminders(prev => [...prev, r].sort((a, b) => (a.reminder_date < b.reminder_date ? -1 : 1)))}
+          onCategoriesChanged={loadReminderCats}
         />
       )}
       {editingReminder && (
@@ -814,6 +833,7 @@ export default function StudentDashboard({ user, profile }) {
           onClose={() => setEditingReminder(null)}
           onSaved={r => setReminders(prev => prev.map(x => x.id === r.id ? r : x))}
           onDeleted={id => setReminders(prev => prev.filter(x => x.id !== id))}
+          onCategoriesChanged={loadReminderCats}
         />
       )}
       {showCalendarSync && (

@@ -3,6 +3,7 @@ import { TrashBinTrashIcon as TrashIcon } from '@solar-icons/react/bold/trash-bi
 import { CloseCircleIcon as CloseIcon } from '@solar-icons/react/bold/close-circle'
 import { supabase } from '../../lib/supabase'
 import { Modal, Button, SectionLabel } from '../ui'
+import { CATEGORY_PALETTE } from './MonthCalendar'
 
 function toISODate(d) {
   const p = n => n < 10 ? '0' + n : String(n)
@@ -14,7 +15,7 @@ function toISODate(d) {
    lembrete", pré-preenchido, com "Guardar" (update) e "Remover" (delete).
    Antes só dava para criar, e clicar num lembrete já marcado não fazia
    nada, o Gustavo pediu as duas pontas. */
-export default function AddReminderModal({ userId, initialDate, editing, onClose, onCreated, onSaved, onDeleted }) {
+export default function AddReminderModal({ userId, initialDate, editing, onClose, onCreated, onSaved, onDeleted, onCategoriesChanged }) {
   const [title, setTitle] = useState(editing?.title || '')
   const [notes, setNotes] = useState(editing?.notes || '')
   const [time, setTime] = useState(editing?.reminder_time ? editing.reminder_time.slice(0, 5) : '')
@@ -32,10 +33,12 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
   const [loadingCats, setLoadingCats] = useState(true)
   const [addingCat, setAddingCat] = useState(false)
   const [newCatName, setNewCatName] = useState('')
+  const [newCatColor, setNewCatColor] = useState(CATEGORY_PALETTE[0])
+  const [pickingColorFor, setPickingColorFor] = useState(null)
   const [catErr, setCatErr] = useState('')
 
   useEffect(() => {
-    supabase.from('reminder_categories').select('id, name').eq('user_id', userId).order('name')
+    supabase.from('reminder_categories').select('id, name, color').eq('user_id', userId).order('name')
       .then(({ data }) => { setCategories(data || []); setLoadingCats(false) })
   }, [userId])
 
@@ -44,7 +47,7 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
     if (!name) { setAddingCat(false); return }
     setCatErr('')
     const { data, error } = await supabase
-      .from('reminder_categories').insert({ user_id: userId, name }).select().single()
+      .from('reminder_categories').insert({ user_id: userId, name, color: newCatColor }).select().single()
     if (error) {
       // Nome repetido (unique por utilizador): já existe, só selecionar.
       if (error.code === '23505') { setCategory(name); setNewCatName(''); setAddingCat(false); return }
@@ -52,7 +55,8 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
     }
     setCategories(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
     setCategory(data.name)
-    setNewCatName(''); setAddingCat(false)
+    setNewCatName(''); setNewCatColor(CATEGORY_PALETTE[0]); setAddingCat(false)
+    onCategoriesChanged?.()
   }
 
   async function handleDeleteCategory(cat) {
@@ -63,6 +67,15 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
     // de aparecer na lista para escolher em lembretes novos. Se era a
     // categoria selecionada neste formulário, volta a "Sem categoria".
     if (category === cat.name) setCategory('')
+    onCategoriesChanged?.()
+  }
+
+  async function handleChangeCategoryColor(cat, color) {
+    const { error } = await supabase.from('reminder_categories').update({ color }).eq('id', cat.id).eq('user_id', userId)
+    if (error) { setCatErr('Não foi possível mudar a cor.'); return }
+    setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, color } : c))
+    setPickingColorFor(null)
+    onCategoriesChanged?.()
   }
 
   // A data já vem escolhida de onde este modal é aberto (o "+" da grelha do
@@ -137,31 +150,64 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
           {categories.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               {categories.map(c => (
-                <span key={c.id} style={{
-                  display: 'flex', alignItems: 'center', gap: 4,
-                  background: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-full)',
-                  padding: '3px 4px 3px 10px', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)',
-                }}>
-                  {c.name}
-                  <button type="button" onClick={() => handleDeleteCategory(c)} aria-label={`Eliminar categoria ${c.name}`}
-                    style={{ display: 'flex', border: 'none', background: 'none', padding: 4, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>
-                    <TrashIcon size={11} />
-                  </button>
+                <span key={c.id} style={{ position: 'relative' }}>
+                  <span style={{
+                    display: 'flex', alignItems: 'center', gap: 6,
+                    background: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-full)',
+                    padding: '3px 4px 3px 8px', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)',
+                  }}>
+                    <button type="button" onClick={() => setPickingColorFor(pickingColorFor === c.id ? null : c.id)}
+                      aria-label={`Mudar cor de ${c.name}`}
+                      style={{ width: 12, height: 12, borderRadius: '50%', background: c.color, border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }} />
+                    {c.name}
+                    <button type="button" onClick={() => handleDeleteCategory(c)} aria-label={`Eliminar categoria ${c.name}`}
+                      style={{ display: 'flex', border: 'none', background: 'none', padding: 4, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>
+                      <TrashIcon size={11} />
+                    </button>
+                  </span>
+                  {pickingColorFor === c.id && (
+                    <div style={{
+                      position: 'absolute', top: '100%', left: 0, marginTop: 4, zIndex: 5,
+                      display: 'flex', flexWrap: 'wrap', gap: 5, width: 120,
+                      background: 'var(--color-surface)', border: '1px solid var(--color-border)',
+                      borderRadius: 'var(--radius-md)', padding: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                    }}>
+                      {CATEGORY_PALETTE.map(hex => (
+                        <button key={hex} type="button" onClick={() => handleChangeCategoryColor(c, hex)}
+                          aria-label={`Cor ${hex}`}
+                          style={{
+                            width: 18, height: 18, borderRadius: '50%', background: hex, cursor: 'pointer',
+                            border: hex === c.color ? '2px solid var(--color-text)' : '2px solid transparent',
+                          }} />
+                      ))}
+                    </div>
+                  )}
                 </span>
               ))}
             </div>
           )}
           {addingCat ? (
-            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-              <input value={newCatName} onChange={e => setNewCatName(e.target.value)} autoFocus
-                placeholder="Nome da categoria"
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddCategory() } }}
-                style={{ ...inputStyle, flex: 1 }} />
-              <Button type="button" onClick={handleAddCategory}>Criar</Button>
-              <button type="button" onClick={() => { setAddingCat(false); setNewCatName('') }}
-                aria-label="Cancelar" style={{ display: 'flex', alignItems: 'center', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>
-                <CloseIcon size={20} />
-              </button>
+            <div style={{ marginTop: 8 }}>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input value={newCatName} onChange={e => setNewCatName(e.target.value)} autoFocus
+                  placeholder="Nome da categoria"
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddCategory() } }}
+                  style={{ ...inputStyle, flex: 1 }} />
+                <Button type="button" onClick={handleAddCategory}>Criar</Button>
+                <button type="button" onClick={() => { setAddingCat(false); setNewCatName('') }}
+                  aria-label="Cancelar" style={{ display: 'flex', alignItems: 'center', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>
+                  <CloseIcon size={20} />
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {CATEGORY_PALETTE.map(hex => (
+                  <button key={hex} type="button" onClick={() => setNewCatColor(hex)} aria-label={`Cor ${hex}`}
+                    style={{
+                      width: 20, height: 20, borderRadius: '50%', background: hex, cursor: 'pointer',
+                      border: hex === newCatColor ? '2px solid var(--color-text)' : '2px solid transparent',
+                    }} />
+                ))}
+              </div>
             </div>
           ) : (
             <button type="button" onClick={() => setAddingCat(true)}

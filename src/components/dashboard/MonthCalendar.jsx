@@ -26,23 +26,26 @@ const REMINDER_DOT_COLOR = '#2dd4bf'
 // Categorias livres (pedido do Gustavo, 11/12): um freelancer não tem
 // "Defesa"/"Tarefa" (dados só de contas de escola, projeto PAP e tarefas de
 // turma), mas quer poder nomear as próprias categorias de lembrete (ex:
-// "Estudo", "Cliente X"). Cor atribuída por hash do nome, sempre a mesma
-// para o mesmo texto, sem precisar de guardar a cor em lado nenhum.
-const CATEGORY_PALETTE = ['#f59e0b', '#a855f7', '#ec4899', '#10b981', '#f97316', '#06b6d4', '#eab308']
-function categoryColor(name) {
+// "Estudo", "Cliente X"), com a cor que escolher (reminder_categories.color).
+// O hash só serve de recurso para uma categoria que já não existe na lista
+// (foi eliminada, mas lembretes antigos continuam com o nome gravado).
+export const CATEGORY_PALETTE = ['#f59e0b', '#a855f7', '#ec4899', '#10b981', '#f97316', '#06b6d4', '#eab308', '#ef4444', '#3b82f6', '#2dd4bf']
+function hashColor(name) {
   let hash = 0
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0
   return CATEGORY_PALETTE[hash % CATEGORY_PALETTE.length]
 }
 
 // Aceita o tipo (string, uso antigo) ou o evento completo (para variar a cor
-// por categoria quando é um lembrete com categoria própria).
+// por categoria quando é um lembrete com categoria própria). `categoryColor`
+// vem já resolvido de reminder_categories (ver calendarEvents), por isso
+// este ficheiro não precisa de saber as cores de todas as categorias.
 export function eventTypeColor(typeOrEvent) {
   const e = typeof typeOrEvent === 'string' ? { type: typeOrEvent } : (typeOrEvent || {})
   switch (e.type) {
     case 'defense':  return 'var(--color-error)'
     case 'task':     return 'var(--color-info)'
-    case 'reminder': return e.category ? categoryColor(e.category) : REMINDER_DOT_COLOR
+    case 'reminder': return e.categoryColor || (e.category ? hashColor(e.category) : REMINDER_DOT_COLOR)
     default:         return 'var(--color-primary)'
   }
 }
