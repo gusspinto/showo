@@ -26,6 +26,7 @@ import { PinIcon as Pin } from '@solar-icons/react/bold/pin'
 import { Book2Icon as BookOpen } from '@solar-icons/react/bold/book-2'
 import { CloseIcon as X } from '@solar-icons/react/bold/close'
 import { LayersIcon as Layers } from '@solar-icons/react/bold/layers'
+import { CalendarIcon } from '@solar-icons/react/bold/calendar'
 import { SquareAcademicCapIcon as GraduationCap } from '@solar-icons/react/bold/square-academic-cap'
 import { UploadIcon as Upload } from '@solar-icons/react/bold/upload'
 import { ClipboardTextIcon as ClipboardCheck } from '@solar-icons/react/bold/clipboard-text'
@@ -923,18 +924,17 @@ export default function StudentDashboard({ user, profile }) {
           {/* Em mobile a pílula fica ao lado da saudação, não numa linha
               própria lá em baixo — pedido do Gustavo. Em desktop continua
               centrada por cima da grelha (sdb-tabs-row mais abaixo). */}
-          {isSchoolAccount && (
-            <div className="sdb-hero-tabs">
-              <SegmentedTabs
-                value={dashTab}
-                onChange={setDashTab}
-                options={[
-                  { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
-                  { id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> },
-                ]}
-              />
-            </div>
-          )}
+          <div className="sdb-hero-tabs">
+            <SegmentedTabs
+              value={dashTab}
+              onChange={setDashTab}
+              options={[
+                { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
+                ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
+                { id: 'agenda', label: 'Agenda', icon: <CalendarIcon size={14} /> },
+              ]}
+            />
+          </div>
         </header>
 
         <GtaGiveawayCard userId={user?.id} profile={profile} projectCount={projects.length} />
@@ -975,18 +975,17 @@ export default function StudentDashboard({ user, profile }) {
         {/* ══════════════ PÍLULA PROJETOS / TURMA (desktop) ══════════════
             Versão de mobile vive no sdb-hero, ao lado da saudação — esta
             fica escondida por CSS abaixo de 900px (ver sdb-tabs-row). */}
-        {isSchoolAccount && (
-          <div className="sdb-tabs-row">
-            <SegmentedTabs
-              value={dashTab}
-              onChange={setDashTab}
-              options={[
-                { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
-                { id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> },
-              ]}
-            />
-          </div>
-        )}
+        <div className="sdb-tabs-row">
+          <SegmentedTabs
+            value={dashTab}
+            onChange={setDashTab}
+            options={[
+              { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
+              ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
+              { id: 'agenda', label: 'Agenda', icon: <CalendarIcon size={14} /> },
+            ]}
+          />
+        </div>
 
         {/* ══════════════ PROJETO DO MÊS ══════════════ */}
         {projectOfMonth && (() => {
@@ -1397,6 +1396,24 @@ export default function StudentDashboard({ user, profile }) {
 
             </>}
 
+            {/* Experiência (10/12, pedido do Gustavo): a Agenda a ecrã
+                inteiro, em vez de espremida a 320px na coluna de contexto.
+                Mesmo MonthCalendar/AgendaPanel de sempre, só a ocupar a
+                coluna principal toda. O widget pequeno na coluna de
+                contexto fica escondido enquanto esta tab estiver ativa
+                (ver condição mais abaixo), para não duplicar a mesma
+                agenda duas vezes na página ao mesmo tempo. */}
+            {dashTab === 'agenda' && (
+              <div className="sdb-agenda-full">
+                <AgendaPanel
+                  events={calendarEvents}
+                  onAddReminder={date => setShowAddReminder(date instanceof Date ? date : new Date())}
+                  onSync={() => setShowCalendarSync(true)}
+                  onEventClick={handleEventClick}
+                />
+              </div>
+            )}
+
           </div>
 
           {/* ── Coluna de contexto ── */}
@@ -1415,12 +1432,13 @@ export default function StudentDashboard({ user, profile }) {
               </div>
             )}
 
-            {/* Só mostramos a Agenda nas duas tabs para contas B2C, que não
-                têm pílula nenhuma (dashTab fica sempre 'projetos'). Nas
-                contas de escola, a Agenda aparece só na tab Turma — tê-la
-                sempre visível nas duas tornava a troca de tab inútil para
-                metade do ecrã, o Gustavo notou isto. */}
-            {(!isSchoolAccount || dashTab === 'turma') && (
+            {/* Contas B2C: mostra este widget pequeno em todas as tabs
+                menos "Agenda" (onde já está a versão a ecrã inteiro, ver
+                acima, duplicar seria estranho). Contas de escola: continua
+                só na tab Turma, como já era — tê-la sempre visível nas
+                duas tornava a troca de tab inútil para metade do ecrã, o
+                Gustavo notou isto. */}
+            {((!isSchoolAccount && dashTab !== 'agenda') || dashTab === 'turma') && (
               <div className="sdb-o-agenda">
                 <AgendaPanel
                   events={calendarEvents}

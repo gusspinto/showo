@@ -427,6 +427,12 @@
   gap: var(--sp-5);
   min-width: 0;
 }
+
+/* Agenda a ecrã inteiro (tab "Agenda", experiência pedida pelo Gustavo em
+   10/12), em vez do widget de 320px espremido na coluna de contexto.
+   Largura máxima para a grelha do mês não ficar absurda em ecrãs muito
+   largos, mas já bem mais espaço do que os 320px de sempre. */
+.sdb-agenda-full { max-width: 720px; margin: 0 auto; width: 100%; }
 /* Estado vazio: a coluna da direita fica mais curta (só agenda + tarefas),
    por isso alinha ao topo para não criar espaço vazio abaixo do calendário. */
 .sdb-grid--empty .sdb-col:last-child { align-self: start; }
