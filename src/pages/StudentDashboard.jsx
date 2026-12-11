@@ -45,6 +45,7 @@ import JournalComposer from '../components/dashboard/JournalComposer'
 import JournalDrawer from '../components/dashboard/JournalDrawer'
 import ReportPanel from '../components/dashboard/ReportPanel'
 import AgendaPanel from '../components/dashboard/AgendaPanel'
+import AgendaFullPanel from '../components/dashboard/AgendaFullPanel'
 import { ActivityPanel } from '../components/dashboard/RhythmPanel'
 import WeeklyRecap, { shouldShowRecap, RecapsPanel } from '../components/dashboard/WeeklyRecap'
 import WeeklyPostCard from '../components/dashboard/WeeklyPostCard'
@@ -1039,7 +1040,7 @@ export default function StudentDashboard({ user, profile }) {
         })()}
 
         {/* ══════════════ GRELHA ══════════════ */}
-        <div className={`sdb-grid${isEmptyState ? ' sdb-grid--empty' : ''}`}>
+        <div className={`sdb-grid${isEmptyState ? ' sdb-grid--empty' : ''}${dashTab === 'agenda' ? ' sdb-grid--agenda' : ''}`}>
 
           {/* ── Coluna principal ── */}
           <div className="sdb-col">
@@ -1396,16 +1397,16 @@ export default function StudentDashboard({ user, profile }) {
 
             </>}
 
-            {/* Experiência (10/12, pedido do Gustavo): a Agenda a ecrã
-                inteiro, em vez de espremida a 320px na coluna de contexto.
-                Mesmo MonthCalendar/AgendaPanel de sempre, só a ocupar a
-                coluna principal toda. O widget pequeno na coluna de
-                contexto fica escondido enquanto esta tab estiver ativa
-                (ver condição mais abaixo), para não duplicar a mesma
-                agenda duas vezes na página ao mesmo tempo. */}
+            {/* Tab "Agenda" (pedido do Gustavo, 10-11/12): primeira versão
+                só punha o widget pequeno maior, sem mais nada à volta,
+                pareceu incompleto. Agora é o AgendaFullPanel: alterna
+                Mês/Semana, lista de "Próximos" ao lado, legenda das
+                cores — e a coluna de contexto fica escondida de todo
+                nesta tab (ver mais abaixo), para o calendário ocupar o
+                ecrã a sério, sem nada a competir com ele. */}
             {dashTab === 'agenda' && (
               <div className="sdb-agenda-full">
-                <AgendaPanel
+                <AgendaFullPanel
                   events={calendarEvents}
                   onAddReminder={date => setShowAddReminder(date instanceof Date ? date : new Date())}
                   onSync={() => setShowCalendarSync(true)}
@@ -1417,6 +1418,11 @@ export default function StudentDashboard({ user, profile }) {
           </div>
 
           {/* ── Coluna de contexto ── */}
+          {/* Escondida de todo na tab Agenda (Gustavo, 11/12): com o
+              calendário a ecrã inteiro, o cartão de Potencial ao lado
+              ficava a competir, parecia duas colunas desequilibradas em
+              vez de um ecrã dedicado. */}
+          {dashTab !== 'agenda' && (
           <div className="sdb-col">
 
             {/* Por cima da Agenda, não na coluna principal: o Gustavo não
@@ -1452,6 +1458,7 @@ export default function StudentDashboard({ user, profile }) {
             {!isEmptyState && potentialPanel}
 
           </div>
+          )}
         </div>
       </div>
     </div>

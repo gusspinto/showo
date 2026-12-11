@@ -19,7 +19,7 @@ function toISO(d) {
 // a barrinha do calendário usam este teal mais claro só aqui, sem mexer no
 // token global (usado em sítios bem mais visíveis, onde já tem contraste).
 const REMINDER_DOT_COLOR = '#2dd4bf'
-function eventTypeColor(type) {
+export function eventTypeColor(type) {
   switch (type) {
     case 'defense':  return 'var(--color-error)'
     case 'task':     return 'var(--color-info)'
@@ -27,6 +27,12 @@ function eventTypeColor(type) {
     default:         return 'var(--color-primary)'
   }
 }
+
+export const EVENT_TYPE_LABELS = [
+  { type: 'defense', label: 'Defesa' },
+  { type: 'task', label: 'Tarefa' },
+  { type: 'reminder', label: 'Lembrete' },
+]
 
 // Fundo da linha do evento por urgência (dias até à data), pedido do
 // Gustavo: mais de 10 dias fica azul (longe), até 10 dias amarelo (a
