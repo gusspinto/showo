@@ -483,7 +483,7 @@ export default function StudentDashboard({ user, profile }) {
   /* ── Lembretes pessoais + token do feed ICS ── */
   useEffect(() => {
     supabase.from('personal_reminders')
-      .select('id, title, reminder_date, notes, done')
+      .select('id, title, reminder_date, reminder_time, notes, done')
       .eq('user_id', user.id).eq('done', false)
       .order('reminder_date', { ascending: true })
       .then(({ data }) => { if (data) setReminders(data) })
@@ -596,10 +596,16 @@ export default function StudentDashboard({ user, profile }) {
       if (t.due_date) list.push({ id: `t-${t.id}`, date: t.due_date, type: 'task', title: t.title, subtitle: t.classes?.name })
     })
     reminders.forEach(r => {
-      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null })
+      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null, time: r.reminder_time ? r.reminder_time.slice(0, 5) : null })
     })
     projects.forEach(p => {
       if (p.defense_date) list.push({ id: `d-${p.id}`, date: p.defense_date, type: 'defense', title: `Defesa — ${p.name}`, slug: p.slug })
+    })
+    // Dentro do mesmo dia, quem tem hora vem primeiro ordenado por hora, sem
+    // hora fica no fim, para a hora opcional servir mesmo para organizar.
+    list.sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1
+      return (a.time || '99:99').localeCompare(b.time || '99:99')
     })
     return list
   }, [pendingTasks, reminders, projects])

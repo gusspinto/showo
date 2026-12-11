@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react'
 import { AltArrowLeftIcon as ChevronLeft } from '@solar-icons/react/bold/alt-arrow-left'
 import { AltArrowRightIcon as ChevronRight } from '@solar-icons/react/bold/alt-arrow-right'
+import { DiplomaIcon } from '@solar-icons/react/bold/diploma'
+import { ChecklistIcon } from '@solar-icons/react/bold/checklist'
+import { BellIcon } from '@solar-icons/react/bold/bell'
 import { PlusIcon as Plus } from '../icons/PlusIcon'
 import MonthYearPicker from './MonthYearPicker'
 
@@ -33,6 +36,12 @@ export const EVENT_TYPE_LABELS = [
   { type: 'task', label: 'Tarefa' },
   { type: 'reminder', label: 'Lembrete' },
 ]
+
+export function EventTypeIcon({ type, size = 13 }) {
+  if (type === 'defense') return <DiplomaIcon size={size} />
+  if (type === 'task') return <ChecklistIcon size={size} />
+  return <BellIcon size={size} />
+}
 
 // Fundo da linha do evento por urgência (dias até à data), pedido do
 // Gustavo: mais de 10 dias fica azul (longe), até 10 dias amarelo (a
@@ -186,9 +195,17 @@ export default function MonthCalendar({ events = [], onAddReminder, onEventClick
           <div className="mcal-events">
             {selectedEvents.map((e, i) => (
               <button key={i} className="mcal-event" onClick={() => onEventClick?.(e)}
-                style={{ background: urgencyBg(e.date, todayISO) }}>
-                <div className="mcal-event-title">{e.title}</div>
-                {e.subtitle && <div className="mcal-event-sub">{e.subtitle}</div>}
+                style={{ background: urgencyBg(e.date, todayISO), borderLeftColor: eventTypeColor(e.type) }}>
+                <span className="mcal-event-icon" style={{ color: eventTypeColor(e.type) }}>
+                  <EventTypeIcon type={e.type} size={14} />
+                </span>
+                <div className="mcal-event-body">
+                  <div className="mcal-event-title">
+                    {e.title}
+                    {e.time && <span className="mcal-event-time">{e.time}</span>}
+                  </div>
+                  {e.subtitle && <div className="mcal-event-sub">{e.subtitle}</div>}
+                </div>
               </button>
             ))}
           </div>

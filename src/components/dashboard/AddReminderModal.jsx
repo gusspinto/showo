@@ -15,6 +15,7 @@ function toISODate(d) {
 export default function AddReminderModal({ userId, initialDate, editing, onClose, onCreated, onSaved, onDeleted }) {
   const [title, setTitle] = useState(editing?.title || '')
   const [notes, setNotes] = useState(editing?.notes || '')
+  const [time, setTime] = useState(editing?.reminder_time ? editing.reminder_time.slice(0, 5) : '')
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -34,7 +35,7 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
     if (editing) {
       const { data, error } = await supabase
         .from('personal_reminders')
-        .update({ title: title.trim(), notes: notes.trim() || null })
+        .update({ title: title.trim(), notes: notes.trim() || null, reminder_time: time || null })
         .eq('id', editing.id).eq('user_id', userId)
         .select().single()
       setSaving(false)
@@ -44,7 +45,7 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
     }
     const { data, error } = await supabase
       .from('personal_reminders')
-      .insert({ user_id: userId, title: title.trim(), reminder_date: date, notes: notes.trim() || null })
+      .insert({ user_id: userId, title: title.trim(), reminder_date: date, notes: notes.trim() || null, reminder_time: time || null })
       .select().single()
     setSaving(false)
     if (error) { setErr('Não foi possível guardar.'); return }
@@ -76,6 +77,10 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
           <SectionLabel>Título</SectionLabel>
           <input value={title} onChange={e => setTitle(e.target.value)} required autoFocus
             placeholder="Terminar a próxima secção do projeto" style={inputStyle} />
+        </div>
+        <div>
+          <SectionLabel>Hora (opcional)</SectionLabel>
+          <input type="time" value={time} onChange={e => setTime(e.target.value)} style={inputStyle} />
         </div>
         <div>
           <SectionLabel>Notas (opcional)</SectionLabel>

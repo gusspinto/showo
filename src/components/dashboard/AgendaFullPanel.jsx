@@ -2,22 +2,26 @@ import { useMemo, useState } from 'react'
 import { RefreshCircleIcon as CalendarSync } from '@solar-icons/react/bold/refresh-circle'
 import { AltArrowLeftIcon as ChevronLeft } from '@solar-icons/react/bold/alt-arrow-left'
 import { AltArrowRightIcon as ChevronRight } from '@solar-icons/react/bold/alt-arrow-right'
-import MonthCalendar, { eventTypeColor, EVENT_TYPE_LABELS } from './MonthCalendar'
+import MonthCalendar, { eventTypeColor, EVENT_TYPE_LABELS, EventTypeIcon } from './MonthCalendar'
 
 /* Versão "a sério" da Agenda, para a tab dedicada do dashboard (pedido do
    Gustavo, 11/12, depois de ver a 1ª versão a parecer só o widget pequeno
-   maior, sem mais nada à volta). Três acréscimos ao MonthCalendar de
-   sempre, sem duplicar a lógica dele:
-     1. Alternar Mês/Semana — os eventos não têm hora (só data), por isso
-        uma vista "semana" aqui é uma lista mais estreita dos mesmos 7
-        dias, não uma grelha horária, que não faria sentido sem hora.
-     2. Lista de "Próximos" ao lado, tipo Google Calendar, sempre visível
-        em qualquer vista, para não ser preciso navegar o mês todo à
-        procura do que vem a seguir.
-     3. Legenda das cores por tipo de evento (defesa/tarefa/lembrete),
-        que antes só existia como cor sem explicação nenhuma. */
+   maior, sem mais nada à volta, e depois ainda mais completo numa 2ª
+   ronda). Acrescenta ao MonthCalendar de sempre, sem duplicar a lógica
+   dele:
+     1. Mês / Semana / Lista — a semana e a lista são vistas em linha dos
+        mesmos eventos (sem hora de verdade, salvo quando a pessoa a
+        define no lembrete), não uma grelha horária, que não faria
+        sentido fingir precisão que a maioria dos eventos não tem.
+     2. Lista de "Próximos" ao lado, tipo Google Calendar.
+     3. Legenda das cores por tipo, com ícone (antes só cor sem ícone).
+     4. Filtro por tipo (chips), útil quando há muitos eventos misturados.
+     5. Editar/apagar continua a ser clicar no evento (onEventClick), já
+        existia para lembretes e defesas, agora chega também à Lista e
+        à Semana com filtro aplicado. */
 
 const WEEKDAYS_FULL = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
+const FILTERS = [{ type: 'all', label: 'Todos' }, ...EVENT_TYPE_LABELS]
 
 function toISO(d) {
   const p = n => (n < 10 ? '0' + n : String(n))
@@ -29,6 +33,16 @@ function startOfWeek(d) {
   r.setDate(r.getDate() - dow)
   r.setHours(0, 0, 0, 0)
   return r
+}
+
+function EventRow({ e, onClick }) {
+  return (
+    <button className="agfull-row" onClick={() => onClick?.(e)} style={{ borderLeftColor: eventTypeColor(e.type) }}>
+      <span className="agfull-row-icon" style={{ color: eventTypeColor(e.type) }}><EventTypeIcon type={e.type} size={14} /></span>
+      <span className="agfull-row-title">{e.title}</span>
+      {e.time && <span className="agfull-row-time">{e.time}</span>}
+    </button>
+  )
 }
 
 function WeekView({ events, onEventClick, onAddReminder }) {
@@ -74,12 +88,7 @@ function WeekView({ events, onEventClick, onAddReminder }) {
               </div>
               {dayEvents.length > 0 ? (
                 <div className="agfull-week-day-events">
-                  {dayEvents.map((e, ei) => (
-                    <button key={ei} className="agfull-week-event" onClick={() => onEventClick?.(e)}>
-                      <span className="agfull-week-event-dot" style={{ background: eventTypeColor(e.type) }} />
-                      {e.title}
-                    </button>
-                  ))}
+                  {dayEvents.map((e, ei) => <EventRow key={ei} e={e} onClick={onEventClick} />)}
                 </div>
               ) : (
                 <button className="agfull-week-add" onClick={() => onAddReminder?.(d)}>+ Lembrete</button>
@@ -92,16 +101,63 @@ function WeekView({ events, onEventClick, onAddReminder }) {
   )
 }
 
+const MONTHS_LONG = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
+
+function ListView({ events, onEventClick }) {
+  const groups = useMemo(() => {
+    const todayISO = toISO(new Date())
+    const future = events.filter(e => e.date >= todayISO)
+    const map = new Map()
+    future.forEach(e => {
+      const d = new Date(e.date + 'T00:00:00')
+      const key = `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`
+      if (!map.has(key)) map.set(key, [])
+      map.get(key).push(e)
+    })
+    return Array.from(map.entries())
+  }, [events])
+
+  if (groups.length === 0) {
+    return <p className="agfull-list-empty">Nada marcado daqui para a frente.</p>
+  }
+
+  return (
+    <div className="agfull-list">
+      {groups.map(([month, items]) => (
+        <div key={month} className="agfull-list-group">
+          <span className="agfull-list-month">{month}</span>
+          <div className="agfull-list-rows">
+            {items.map((e, i) => (
+              <button key={i} className="agfull-row agfull-row--list" onClick={() => onEventClick?.(e)} style={{ borderLeftColor: eventTypeColor(e.type) }}>
+                <span className="agfull-row-icon" style={{ color: eventTypeColor(e.type) }}><EventTypeIcon type={e.type} size={14} /></span>
+                <span className="agfull-row-date">
+                  {new Date(e.date + 'T00:00:00').toLocaleDateString('pt-PT', { day: 'numeric', weekday: 'short' })}
+                </span>
+                <span className="agfull-row-title">{e.title}</span>
+                {e.time && <span className="agfull-row-time">{e.time}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function AgendaFullPanel({ events = [], onAddReminder, onEventClick, onSync }) {
   const [view, setView] = useState('month')
+  const [filter, setFilter] = useState('all')
+
+  const filteredEvents = useMemo(() => (
+    filter === 'all' ? events : events.filter(e => e.type === filter)
+  ), [events, filter])
 
   const upcoming = useMemo(() => {
     const todayISO = toISO(new Date())
-    return [...events]
+    return filteredEvents
       .filter(e => e.date >= todayISO)
-      .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 8)
-  }, [events])
+  }, [filteredEvents])
 
   return (
     <div className="agfull">
@@ -111,6 +167,7 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
           <div className="agfull-view-toggle" role="radiogroup" aria-label="Vista">
             <button role="radio" aria-checked={view === 'month'} className={view === 'month' ? 'is-on' : ''} onClick={() => setView('month')}>Mês</button>
             <button role="radio" aria-checked={view === 'week'} className={view === 'week' ? 'is-on' : ''} onClick={() => setView('week')}>Semana</button>
+            <button role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'is-on' : ''} onClick={() => setView('list')}>Lista</button>
           </div>
           <button className="sdb-sync-btn" onClick={onSync}>
             <CalendarSync size={14} /> Sincronizar
@@ -118,22 +175,36 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
         </div>
       </header>
 
+      <div className="agfull-filters" role="group" aria-label="Filtrar por tipo">
+        {FILTERS.map(f => (
+          <button
+            key={f.type}
+            className={`agfull-filter-chip${filter === f.type ? ' is-on' : ''}`}
+            onClick={() => setFilter(f.type)}
+          >
+            {f.type !== 'all' && <span className="agfull-filter-dot" style={{ background: eventTypeColor(f.type) }} />}
+            {f.label}
+          </button>
+        ))}
+      </div>
+
       <div className="agfull-body">
         <div className="agfull-main">
-          {view === 'month' ? (
-            <MonthCalendar events={events} onAddReminder={onAddReminder} onEventClick={onEventClick} />
-          ) : (
-            <WeekView events={events} onEventClick={onEventClick} onAddReminder={onAddReminder} />
-          )}
+          {view === 'month' && <MonthCalendar events={filteredEvents} onAddReminder={onAddReminder} onEventClick={onEventClick} />}
+          {view === 'week' && <WeekView events={filteredEvents} onEventClick={onEventClick} onAddReminder={onAddReminder} />}
+          {view === 'list' && <ListView events={filteredEvents} onEventClick={onEventClick} />}
 
-          <div className="agfull-legend">
-            {EVENT_TYPE_LABELS.map(l => (
-              <span key={l.type} className="agfull-legend-item">
-                <span className="agfull-legend-dot" style={{ background: eventTypeColor(l.type) }} />
-                {l.label}
-              </span>
-            ))}
-          </div>
+          {view !== 'list' && (
+            <div className="agfull-legend">
+              {EVENT_TYPE_LABELS.map(l => (
+                <span key={l.type} className="agfull-legend-item">
+                  <span className="agfull-legend-dot" style={{ background: eventTypeColor(l.type) }} />
+                  <EventTypeIcon type={l.type} size={12} />
+                  {l.label}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <aside className="agfull-upcoming">
@@ -149,6 +220,7 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
                     <span className="agfull-upcoming-text">
                       <span className="agfull-upcoming-date">
                         {new Date(e.date + 'T00:00:00').toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}
+                        {e.time && ` · ${e.time}`}
                       </span>
                       <span className="agfull-upcoming-item-title">{e.title}</span>
                     </span>
