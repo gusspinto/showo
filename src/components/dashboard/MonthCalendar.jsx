@@ -22,11 +22,27 @@ function toISO(d) {
 // a barrinha do calendário usam este teal mais claro só aqui, sem mexer no
 // token global (usado em sítios bem mais visíveis, onde já tem contraste).
 const REMINDER_DOT_COLOR = '#2dd4bf'
-export function eventTypeColor(type) {
-  switch (type) {
+
+// Categorias livres (pedido do Gustavo, 11/12): um freelancer não tem
+// "Defesa"/"Tarefa" (dados só de contas de escola, projeto PAP e tarefas de
+// turma), mas quer poder nomear as próprias categorias de lembrete (ex:
+// "Estudo", "Cliente X"). Cor atribuída por hash do nome, sempre a mesma
+// para o mesmo texto, sem precisar de guardar a cor em lado nenhum.
+const CATEGORY_PALETTE = ['#f59e0b', '#a855f7', '#ec4899', '#10b981', '#f97316', '#06b6d4', '#eab308']
+function categoryColor(name) {
+  let hash = 0
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0
+  return CATEGORY_PALETTE[hash % CATEGORY_PALETTE.length]
+}
+
+// Aceita o tipo (string, uso antigo) ou o evento completo (para variar a cor
+// por categoria quando é um lembrete com categoria própria).
+export function eventTypeColor(typeOrEvent) {
+  const e = typeof typeOrEvent === 'string' ? { type: typeOrEvent } : (typeOrEvent || {})
+  switch (e.type) {
     case 'defense':  return 'var(--color-error)'
     case 'task':     return 'var(--color-info)'
-    case 'reminder': return REMINDER_DOT_COLOR
+    case 'reminder': return e.category ? categoryColor(e.category) : REMINDER_DOT_COLOR
     default:         return 'var(--color-primary)'
   }
 }
@@ -36,6 +52,20 @@ export const EVENT_TYPE_LABELS = [
   { type: 'task', label: 'Tarefa' },
   { type: 'reminder', label: 'Lembrete' },
 ]
+
+// Rótulo a mostrar (filtros, legendas): categoria própria substitui
+// "Lembrete" genérico quando existe.
+export function eventLabel(e) {
+  if (e.type === 'reminder' && e.category) return e.category
+  return EVENT_TYPE_LABELS.find(l => l.type === e.type)?.label || 'Lembrete'
+}
+
+// Chave usada para agrupar/filtrar: tipo normal, ou "categoria própria" para
+// lembretes com categoria, para não se misturarem todos sob "Lembrete".
+export function eventFilterKey(e) {
+  if (e.type === 'reminder' && e.category) return `cat:${e.category}`
+  return e.type
+}
 
 export function EventTypeIcon({ type, size = 13 }) {
   if (type === 'defense') return <DiplomaIcon size={size} />
@@ -168,7 +198,7 @@ export default function MonthCalendar({ events = [], onAddReminder, onEventClick
                 {dayEvents.length > 0 && (
                   <span className="mcal-dots">
                     {dayEvents.slice(0, 3).map((e, i) => (
-                      <span key={i} className="mcal-dot" style={{ background: eventTypeColor(e.type) }} />
+                      <span key={i} className="mcal-dot" style={{ background: eventTypeColor(e) }} />
                     ))}
                   </span>
                 )}
@@ -195,8 +225,8 @@ export default function MonthCalendar({ events = [], onAddReminder, onEventClick
           <div className="mcal-events">
             {selectedEvents.map((e, i) => (
               <button key={i} className="mcal-event" onClick={() => onEventClick?.(e)}
-                style={{ background: urgencyBg(e.date, todayISO), borderLeftColor: eventTypeColor(e.type) }}>
-                <span className="mcal-event-icon" style={{ color: eventTypeColor(e.type) }}>
+                style={{ background: urgencyBg(e.date, todayISO), borderLeftColor: eventTypeColor(e) }}>
+                <span className="mcal-event-icon" style={{ color: eventTypeColor(e) }}>
                   <EventTypeIcon type={e.type} size={14} />
                 </span>
                 <div className="mcal-event-body">
@@ -204,6 +234,7 @@ export default function MonthCalendar({ events = [], onAddReminder, onEventClick
                     {e.title}
                     {e.time && <span className="mcal-event-time">{e.time}</span>}
                   </div>
+                  {e.category && <span className="mcal-event-cat" style={{ color: eventTypeColor(e) }}>{e.category}</span>}
                   {e.subtitle && <div className="mcal-event-sub">{e.subtitle}</div>}
                 </div>
               </button>

@@ -504,7 +504,9 @@
 }
 .agfull-row:hover { filter: brightness(1.15); }
 .agfull-row-icon { flex-shrink: 0; display: flex; }
-.agfull-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agfull-row-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 7px; }
+.agfull-row-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agfull-row-cat { flex-shrink: 0; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
 .agfull-row-time { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--color-text-tertiary); }
 .agfull-row-date {
   flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--color-text-tertiary);

@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { TrashBinTrashIcon as TrashIcon } from '@solar-icons/react/bold/trash-bin-trash'
+import { CloseCircleIcon as CloseIcon } from '@solar-icons/react/bold/close-circle'
 import { supabase } from '../../lib/supabase'
 import { Modal, Button, SectionLabel } from '../ui'
 
@@ -16,10 +18,52 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
   const [title, setTitle] = useState(editing?.title || '')
   const [notes, setNotes] = useState(editing?.notes || '')
   const [time, setTime] = useState(editing?.reminder_time ? editing.reminder_time.slice(0, 5) : '')
+  const [category, setCategory] = useState(editing?.category || '')
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [err, setErr] = useState('')
+
+  // Categorias próprias do utilizador: lista geridas à parte
+  // (reminder_categories), não só texto escrito a cada lembrete. Pedido do
+  // Gustavo 11/12: "tem de dar para selecionar, adicionar, eliminar
+  // categorias", não só um campo de texto livre com sugestões.
+  const [categories, setCategories] = useState([])
+  const [loadingCats, setLoadingCats] = useState(true)
+  const [addingCat, setAddingCat] = useState(false)
+  const [newCatName, setNewCatName] = useState('')
+  const [catErr, setCatErr] = useState('')
+
+  useEffect(() => {
+    supabase.from('reminder_categories').select('id, name').eq('user_id', userId).order('name')
+      .then(({ data }) => { setCategories(data || []); setLoadingCats(false) })
+  }, [userId])
+
+  async function handleAddCategory() {
+    const name = newCatName.trim()
+    if (!name) { setAddingCat(false); return }
+    setCatErr('')
+    const { data, error } = await supabase
+      .from('reminder_categories').insert({ user_id: userId, name }).select().single()
+    if (error) {
+      // Nome repetido (unique por utilizador): já existe, só selecionar.
+      if (error.code === '23505') { setCategory(name); setNewCatName(''); setAddingCat(false); return }
+      setCatErr('Não foi possível criar a categoria.'); return
+    }
+    setCategories(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)))
+    setCategory(data.name)
+    setNewCatName(''); setAddingCat(false)
+  }
+
+  async function handleDeleteCategory(cat) {
+    const { error } = await supabase.from('reminder_categories').delete().eq('id', cat.id).eq('user_id', userId)
+    if (error) { setCatErr('Não foi possível eliminar.'); return }
+    setCategories(prev => prev.filter(c => c.id !== cat.id))
+    // Lembretes já marcados com este nome mantêm o texto (não é FK), só deixa
+    // de aparecer na lista para escolher em lembretes novos. Se era a
+    // categoria selecionada neste formulário, volta a "Sem categoria".
+    if (category === cat.name) setCategory('')
+  }
 
   // A data já vem escolhida de onde este modal é aberto (o "+" da grelha do
   // calendário ou um lembrete já marcado nessa data): não há mais um sítio
@@ -35,7 +79,7 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
     if (editing) {
       const { data, error } = await supabase
         .from('personal_reminders')
-        .update({ title: title.trim(), notes: notes.trim() || null, reminder_time: time || null })
+        .update({ title: title.trim(), notes: notes.trim() || null, reminder_time: time || null, category: category || null })
         .eq('id', editing.id).eq('user_id', userId)
         .select().single()
       setSaving(false)
@@ -45,7 +89,7 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
     }
     const { data, error } = await supabase
       .from('personal_reminders')
-      .insert({ user_id: userId, title: title.trim(), reminder_date: date, notes: notes.trim() || null, reminder_time: time || null })
+      .insert({ user_id: userId, title: title.trim(), reminder_date: date, notes: notes.trim() || null, reminder_time: time || null, category: category || null })
       .select().single()
     setSaving(false)
     if (error) { setErr('Não foi possível guardar.'); return }
@@ -81,6 +125,51 @@ export default function AddReminderModal({ userId, initialDate, editing, onClose
         <div>
           <SectionLabel>Hora (opcional)</SectionLabel>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} style={inputStyle} />
+        </div>
+        <div>
+          <SectionLabel>Categoria (opcional)</SectionLabel>
+          {!loadingCats && (
+            <select value={category} onChange={e => setCategory(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
+              <option value="">Sem categoria</option>
+              {categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+            </select>
+          )}
+          {categories.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              {categories.map(c => (
+                <span key={c.id} style={{
+                  display: 'flex', alignItems: 'center', gap: 4,
+                  background: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-full)',
+                  padding: '3px 4px 3px 10px', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)',
+                }}>
+                  {c.name}
+                  <button type="button" onClick={() => handleDeleteCategory(c)} aria-label={`Eliminar categoria ${c.name}`}
+                    style={{ display: 'flex', border: 'none', background: 'none', padding: 4, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>
+                    <TrashIcon size={11} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {addingCat ? (
+            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+              <input value={newCatName} onChange={e => setNewCatName(e.target.value)} autoFocus
+                placeholder="Nome da categoria"
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddCategory() } }}
+                style={{ ...inputStyle, flex: 1 }} />
+              <Button type="button" onClick={handleAddCategory}>Criar</Button>
+              <button type="button" onClick={() => { setAddingCat(false); setNewCatName('') }}
+                aria-label="Cancelar" style={{ display: 'flex', alignItems: 'center', border: 'none', background: 'none', cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>
+                <CloseIcon size={20} />
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setAddingCat(true)}
+              style={{ marginTop: 8, border: 'none', background: 'none', color: 'var(--color-primary)', fontSize: 'var(--text-xs)', fontWeight: 700, cursor: 'pointer', padding: 0 }}>
+              + Nova categoria
+            </button>
+          )}
+          {catErr && <p style={{ color: 'var(--color-error)', fontSize: 'var(--text-xs)', margin: '6px 0 0' }}>{catErr}</p>}
         </div>
         <div>
           <SectionLabel>Notas (opcional)</SectionLabel>

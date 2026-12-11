@@ -184,6 +184,10 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   max-width: 100%;
 }
+.mcal-event-cat {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  display: block; margin-top: 1px;
+}
 .mcal-event-sub {
   font-size: var(--text-xs); color: var(--color-text-secondary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

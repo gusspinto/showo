@@ -483,7 +483,7 @@ export default function StudentDashboard({ user, profile }) {
   /* ── Lembretes pessoais + token do feed ICS ── */
   useEffect(() => {
     supabase.from('personal_reminders')
-      .select('id, title, reminder_date, reminder_time, notes, done')
+      .select('id, title, reminder_date, reminder_time, notes, done, category')
       .eq('user_id', user.id).eq('done', false)
       .order('reminder_date', { ascending: true })
       .then(({ data }) => { if (data) setReminders(data) })
@@ -596,7 +596,7 @@ export default function StudentDashboard({ user, profile }) {
       if (t.due_date) list.push({ id: `t-${t.id}`, date: t.due_date, type: 'task', title: t.title, subtitle: t.classes?.name })
     })
     reminders.forEach(r => {
-      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null, time: r.reminder_time ? r.reminder_time.slice(0, 5) : null })
+      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null, time: r.reminder_time ? r.reminder_time.slice(0, 5) : null, category: r.category || null })
     })
     projects.forEach(p => {
       if (p.defense_date) list.push({ id: `d-${p.id}`, date: p.defense_date, type: 'defense', title: `Defesa — ${p.name}`, slug: p.slug })
@@ -1417,6 +1417,7 @@ export default function StudentDashboard({ user, profile }) {
                   onAddReminder={date => setShowAddReminder(date instanceof Date ? date : new Date())}
                   onSync={() => setShowCalendarSync(true)}
                   onEventClick={handleEventClick}
+                  showDefense={isSchoolAccount}
                 />
               </div>
             )}

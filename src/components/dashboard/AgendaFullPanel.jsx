@@ -3,7 +3,7 @@ import { RefreshCircleIcon as CalendarSync } from '@solar-icons/react/bold/refre
 import { AddCircleIcon as PlusCircle } from '@solar-icons/react/bold/add-circle'
 import { AltArrowLeftIcon as ChevronLeft } from '@solar-icons/react/bold/alt-arrow-left'
 import { AltArrowRightIcon as ChevronRight } from '@solar-icons/react/bold/alt-arrow-right'
-import MonthCalendar, { eventTypeColor, EVENT_TYPE_LABELS, EventTypeIcon } from './MonthCalendar'
+import MonthCalendar, { eventTypeColor, EVENT_TYPE_LABELS, EventTypeIcon, eventLabel, eventFilterKey } from './MonthCalendar'
 
 /* Versão "a sério" da Agenda, para a tab dedicada do dashboard (pedido do
    Gustavo, 11/12, depois de ver a 1ª versão a parecer só o widget pequeno
@@ -22,7 +22,6 @@ import MonthCalendar, { eventTypeColor, EVENT_TYPE_LABELS, EventTypeIcon } from 
         à Semana com filtro aplicado. */
 
 const WEEKDAYS_FULL = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
-const FILTERS = [{ type: 'all', label: 'Todos' }, ...EVENT_TYPE_LABELS]
 
 function toISO(d) {
   const p = n => (n < 10 ? '0' + n : String(n))
@@ -38,9 +37,12 @@ function startOfWeek(d) {
 
 function EventRow({ e, onClick }) {
   return (
-    <button className="agfull-row" onClick={() => onClick?.(e)} style={{ borderLeftColor: eventTypeColor(e.type) }}>
-      <span className="agfull-row-icon" style={{ color: eventTypeColor(e.type) }}><EventTypeIcon type={e.type} size={14} /></span>
-      <span className="agfull-row-title">{e.title}</span>
+    <button className="agfull-row" onClick={() => onClick?.(e)} style={{ borderLeftColor: eventTypeColor(e) }}>
+      <span className="agfull-row-icon" style={{ color: eventTypeColor(e) }}><EventTypeIcon type={e.type} size={14} /></span>
+      <span className="agfull-row-main">
+        <span className="agfull-row-title">{e.title}</span>
+        {e.category && <span className="agfull-row-cat" style={{ color: eventTypeColor(e) }}>{e.category}</span>}
+      </span>
       {e.time && <span className="agfull-row-time">{e.time}</span>}
     </button>
   )
@@ -129,12 +131,15 @@ function ListView({ events, onEventClick }) {
           <span className="agfull-list-month">{month}</span>
           <div className="agfull-list-rows">
             {items.map((e, i) => (
-              <button key={i} className="agfull-row agfull-row--list" onClick={() => onEventClick?.(e)} style={{ borderLeftColor: eventTypeColor(e.type) }}>
-                <span className="agfull-row-icon" style={{ color: eventTypeColor(e.type) }}><EventTypeIcon type={e.type} size={14} /></span>
+              <button key={i} className="agfull-row agfull-row--list" onClick={() => onEventClick?.(e)} style={{ borderLeftColor: eventTypeColor(e) }}>
+                <span className="agfull-row-icon" style={{ color: eventTypeColor(e) }}><EventTypeIcon type={e.type} size={14} /></span>
                 <span className="agfull-row-date">
                   {new Date(e.date + 'T00:00:00').toLocaleDateString('pt-PT', { day: 'numeric', weekday: 'short' })}
                 </span>
-                <span className="agfull-row-title">{e.title}</span>
+                <span className="agfull-row-main">
+                  <span className="agfull-row-title">{e.title}</span>
+                  {e.category && <span className="agfull-row-cat" style={{ color: eventTypeColor(e) }}>{e.category}</span>}
+                </span>
                 {e.time && <span className="agfull-row-time">{e.time}</span>}
               </button>
             ))}
@@ -145,14 +150,32 @@ function ListView({ events, onEventClick }) {
   )
 }
 
-export default function AgendaFullPanel({ events = [], onAddReminder, onEventClick, onSync }) {
+export default function AgendaFullPanel({ events = [], onAddReminder, onEventClick, onSync, showDefense = true }) {
   const handleAdd = () => onAddReminder?.(new Date())
 
   const [view, setView] = useState('month')
   const [filter, setFilter] = useState('all')
 
+  // Filtros vêm dos eventos reais, não de uma lista fixa: "Defesa" só
+  // aparece para quem tem esse dado (conta de escola), e cada categoria
+  // própria que o utilizador já tiver usado num lembrete (ex: "Cliente X")
+  // ganha o seu próprio chip, ao lado de "Tarefa"/"Lembrete". Pedido do
+  // Gustavo 11/12: freelancers não fazem sentido com "Defesa" fixo, e
+  // devem poder nomear as próprias categorias em vez de ficarem presas a
+  // 3 tipos rígidos.
+  const filters = useMemo(() => {
+    const base = EVENT_TYPE_LABELS.filter(l => l.type !== 'defense' || showDefense)
+    const seen = new Set(base.map(l => l.type))
+    const extra = []
+    events.forEach(e => {
+      const key = eventFilterKey(e)
+      if (!seen.has(key)) { seen.add(key); extra.push({ type: key, label: eventLabel(e), color: eventTypeColor(e) }) }
+    })
+    return [{ type: 'all', label: 'Todos' }, ...base, ...extra]
+  }, [events, showDefense])
+
   const filteredEvents = useMemo(() => (
-    filter === 'all' ? events : events.filter(e => e.type === filter)
+    filter === 'all' ? events : events.filter(e => eventFilterKey(e) === filter)
   ), [events, filter])
 
   const upcoming = useMemo(() => {
@@ -176,19 +199,23 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
             <CalendarSync size={14} /> Sincronizar
           </button>
           <button className="agfull-add-btn" onClick={handleAdd}>
-            <PlusCircle size={15} /> Novo lembrete
+            <PlusCircle size={15} /> Novo
           </button>
         </div>
       </header>
 
       <div className="agfull-filters" role="group" aria-label="Filtrar por tipo">
-        {FILTERS.map(f => (
+        {filters.map(f => (
           <button
             key={f.type}
             className={`agfull-filter-chip${filter === f.type ? ' is-on' : ''}`}
             onClick={() => setFilter(f.type)}
           >
-            {f.type !== 'all' && <span className="agfull-filter-icon" style={{ color: eventTypeColor(f.type) }}><EventTypeIcon type={f.type} size={13} /></span>}
+            {f.type !== 'all' && (
+              f.color
+                ? <span className="agfull-filter-icon" style={{ color: f.color }}><EventTypeIcon type="reminder" size={13} /></span>
+                : <span className="agfull-filter-icon" style={{ color: eventTypeColor(f.type) }}><EventTypeIcon type={f.type} size={13} /></span>
+            )}
             {f.label}
           </button>
         ))}
@@ -210,7 +237,7 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
               {upcoming.map(e => (
                 <li key={e.id}>
                   <button className="agfull-upcoming-item" onClick={() => onEventClick?.(e)}>
-                    <span className="agfull-upcoming-dot" style={{ background: eventTypeColor(e.type) }} />
+                    <span className="agfull-upcoming-dot" style={{ background: eventTypeColor(e) }} />
                     <span className="agfull-upcoming-text">
                       <span className="agfull-upcoming-date">
                         {new Date(e.date + 'T00:00:00').toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}
