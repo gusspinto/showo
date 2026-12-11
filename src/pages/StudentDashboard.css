@@ -472,18 +472,10 @@
 }
 .agfull-filter-chip:hover { border-color: var(--color-text-tertiary); }
 .agfull-filter-chip.is-on { background: var(--color-primary-subtle); border-color: var(--color-primary); color: var(--color-primary); }
-.agfull-filter-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.agfull-filter-icon { display: flex; flex-shrink: 0; }
 
 .agfull-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--sp-6); align-items: start; }
 .agfull-main { min-width: 0; }
-
-.agfull-legend {
-  display: flex; gap: var(--sp-4); margin-top: var(--sp-5); padding-top: var(--sp-4);
-  border-top: 1px solid var(--color-border); flex-wrap: wrap;
-}
-.agfull-legend-item { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--color-text-tertiary); }
-.agfull-legend-item svg { opacity: 0.8; }
-.agfull-legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
 /* Linha de evento partilhada (vista Semana e vista Lista): ícone por tipo +
    título + hora opcional, borda à esquerda com a cor do tipo. */

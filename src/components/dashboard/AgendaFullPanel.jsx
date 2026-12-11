@@ -182,7 +182,7 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
             className={`agfull-filter-chip${filter === f.type ? ' is-on' : ''}`}
             onClick={() => setFilter(f.type)}
           >
-            {f.type !== 'all' && <span className="agfull-filter-dot" style={{ background: eventTypeColor(f.type) }} />}
+            {f.type !== 'all' && <span className="agfull-filter-icon" style={{ color: eventTypeColor(f.type) }}><EventTypeIcon type={f.type} size={13} /></span>}
             {f.label}
           </button>
         ))}
@@ -193,18 +193,6 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
           {view === 'month' && <MonthCalendar events={filteredEvents} onAddReminder={onAddReminder} onEventClick={onEventClick} />}
           {view === 'week' && <WeekView events={filteredEvents} onEventClick={onEventClick} onAddReminder={onAddReminder} />}
           {view === 'list' && <ListView events={filteredEvents} onEventClick={onEventClick} />}
-
-          {view !== 'list' && (
-            <div className="agfull-legend">
-              {EVENT_TYPE_LABELS.map(l => (
-                <span key={l.type} className="agfull-legend-item">
-                  <span className="agfull-legend-dot" style={{ background: eventTypeColor(l.type) }} />
-                  <EventTypeIcon type={l.type} size={12} />
-                  {l.label}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
         <aside className="agfull-upcoming">
