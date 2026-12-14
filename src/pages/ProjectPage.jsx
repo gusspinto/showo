@@ -4309,13 +4309,14 @@ export default function ProjectPage() {
                   onClick={() => setShowTour(true)}
                   title="Rever o tour guiado"
                   style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+                    height: 24, borderRadius: 999, flexShrink: 0,
                     background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)',
-                    color: '#5a9ff5', cursor: 'pointer', padding: 0,
+                    color: '#5a9ff5', cursor: 'pointer', padding: '0 10px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
                   }}
                 >
-                  <HelpIcon size={12} />
+                  <HelpIcon size={13} />
+                  Rever tour
                 </button>
               )}
             </div>
@@ -4349,13 +4350,14 @@ export default function ProjectPage() {
                 onClick={() => setShowTour(true)}
                 title="Rever o tour guiado"
                 style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  width: 24, height: 24, borderRadius: '50%',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+                  height: 24, borderRadius: 999, marginTop: 2,
                   background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)',
-                  color: '#5a9ff5', cursor: 'pointer', padding: 0, marginTop: 2,
+                  color: '#5a9ff5', cursor: 'pointer', padding: '0 10px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
                 }}
               >
                 <HelpIcon size={13} />
+                Rever tour
               </button>
             )}
           </div>

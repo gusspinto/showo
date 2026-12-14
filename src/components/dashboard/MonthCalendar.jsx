@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react'
 import { AltArrowLeftIcon as ChevronLeft } from '@solar-icons/react/bold/alt-arrow-left'
 import { AltArrowRightIcon as ChevronRight } from '@solar-icons/react/bold/alt-arrow-right'
+import { DiplomaIcon } from '@solar-icons/react/bold/diploma'
+import { ChecklistIcon } from '@solar-icons/react/bold/checklist'
+import { BellIcon } from '@solar-icons/react/bold/bell'
 import { PlusIcon as Plus } from '../icons/PlusIcon'
 import MonthYearPicker from './MonthYearPicker'
 
@@ -19,13 +22,58 @@ function toISO(d) {
 // a barrinha do calendário usam este teal mais claro só aqui, sem mexer no
 // token global (usado em sítios bem mais visíveis, onde já tem contraste).
 const REMINDER_DOT_COLOR = '#2dd4bf'
-function eventTypeColor(type) {
-  switch (type) {
+
+// Categorias livres (pedido do Gustavo, 11/12): um freelancer não tem
+// "Defesa"/"Tarefa" (dados só de contas de escola, projeto PAP e tarefas de
+// turma), mas quer poder nomear as próprias categorias de lembrete (ex:
+// "Estudo", "Cliente X"), com a cor que escolher (reminder_categories.color).
+// O hash só serve de recurso para uma categoria que já não existe na lista
+// (foi eliminada, mas lembretes antigos continuam com o nome gravado).
+export const CATEGORY_PALETTE = ['#f59e0b', '#a855f7', '#ec4899', '#10b981', '#f97316', '#06b6d4', '#eab308', '#ef4444', '#3b82f6', '#2dd4bf']
+function hashColor(name) {
+  let hash = 0
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0
+  return CATEGORY_PALETTE[hash % CATEGORY_PALETTE.length]
+}
+
+// Aceita o tipo (string, uso antigo) ou o evento completo (para variar a cor
+// por categoria quando é um lembrete com categoria própria). `categoryColor`
+// vem já resolvido de reminder_categories (ver calendarEvents), por isso
+// este ficheiro não precisa de saber as cores de todas as categorias.
+export function eventTypeColor(typeOrEvent) {
+  const e = typeof typeOrEvent === 'string' ? { type: typeOrEvent } : (typeOrEvent || {})
+  switch (e.type) {
     case 'defense':  return 'var(--color-error)'
     case 'task':     return 'var(--color-info)'
-    case 'reminder': return REMINDER_DOT_COLOR
+    case 'reminder': return e.categoryColor || (e.category ? hashColor(e.category) : REMINDER_DOT_COLOR)
     default:         return 'var(--color-primary)'
   }
+}
+
+export const EVENT_TYPE_LABELS = [
+  { type: 'defense', label: 'Defesa' },
+  { type: 'task', label: 'Tarefa' },
+  { type: 'reminder', label: 'Lembrete' },
+]
+
+// Rótulo a mostrar (filtros, legendas): categoria própria substitui
+// "Lembrete" genérico quando existe.
+export function eventLabel(e) {
+  if (e.type === 'reminder' && e.category) return e.category
+  return EVENT_TYPE_LABELS.find(l => l.type === e.type)?.label || 'Lembrete'
+}
+
+// Chave usada para agrupar/filtrar: tipo normal, ou "categoria própria" para
+// lembretes com categoria, para não se misturarem todos sob "Lembrete".
+export function eventFilterKey(e) {
+  if (e.type === 'reminder' && e.category) return `cat:${e.category}`
+  return e.type
+}
+
+export function EventTypeIcon({ type, size = 13 }) {
+  if (type === 'defense') return <DiplomaIcon size={size} />
+  if (type === 'task') return <ChecklistIcon size={size} />
+  return <BellIcon size={size} />
 }
 
 // Fundo da linha do evento por urgência (dias até à data), pedido do
@@ -153,7 +201,7 @@ export default function MonthCalendar({ events = [], onAddReminder, onEventClick
                 {dayEvents.length > 0 && (
                   <span className="mcal-dots">
                     {dayEvents.slice(0, 3).map((e, i) => (
-                      <span key={i} className="mcal-dot" style={{ background: eventTypeColor(e.type) }} />
+                      <span key={i} className="mcal-dot" style={{ background: eventTypeColor(e) }} />
                     ))}
                   </span>
                 )}
@@ -180,9 +228,18 @@ export default function MonthCalendar({ events = [], onAddReminder, onEventClick
           <div className="mcal-events">
             {selectedEvents.map((e, i) => (
               <button key={i} className="mcal-event" onClick={() => onEventClick?.(e)}
-                style={{ background: urgencyBg(e.date, todayISO) }}>
-                <div className="mcal-event-title">{e.title}</div>
-                {e.subtitle && <div className="mcal-event-sub">{e.subtitle}</div>}
+                style={{ background: urgencyBg(e.date, todayISO), borderLeftColor: eventTypeColor(e) }}>
+                <span className="mcal-event-icon" style={{ color: eventTypeColor(e) }}>
+                  <EventTypeIcon type={e.type} size={14} />
+                </span>
+                <div className="mcal-event-body">
+                  <div className="mcal-event-title">
+                    {e.title}
+                    {e.time && <span className="mcal-event-time">{e.time}</span>}
+                  </div>
+                  {e.category && <span className="mcal-event-cat" style={{ color: eventTypeColor(e) }}>{e.category}</span>}
+                  {e.subtitle && <div className="mcal-event-sub">{e.subtitle}</div>}
+                </div>
               </button>
             ))}
           </div>

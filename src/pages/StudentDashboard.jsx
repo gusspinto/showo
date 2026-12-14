@@ -26,6 +26,7 @@ import { PinIcon as Pin } from '@solar-icons/react/bold/pin'
 import { Book2Icon as BookOpen } from '@solar-icons/react/bold/book-2'
 import { CloseIcon as X } from '@solar-icons/react/bold/close'
 import { LayersIcon as Layers } from '@solar-icons/react/bold/layers'
+import { CalendarIcon } from '@solar-icons/react/bold/calendar'
 import { SquareAcademicCapIcon as GraduationCap } from '@solar-icons/react/bold/square-academic-cap'
 import { UploadIcon as Upload } from '@solar-icons/react/bold/upload'
 import { ClipboardTextIcon as ClipboardCheck } from '@solar-icons/react/bold/clipboard-text'
@@ -44,6 +45,7 @@ import JournalComposer from '../components/dashboard/JournalComposer'
 import JournalDrawer from '../components/dashboard/JournalDrawer'
 import ReportPanel from '../components/dashboard/ReportPanel'
 import AgendaPanel from '../components/dashboard/AgendaPanel'
+import AgendaFullPanel from '../components/dashboard/AgendaFullPanel'
 import { ActivityPanel } from '../components/dashboard/RhythmPanel'
 import WeeklyRecap, { shouldShowRecap, RecapsPanel } from '../components/dashboard/WeeklyRecap'
 import WeeklyPostCard from '../components/dashboard/WeeklyPostCard'
@@ -160,6 +162,7 @@ export default function StudentDashboard({ user, profile }) {
   const [pendingTasks, setPendingTasks] = useState([])
   const [completions, setCompletions] = useState([])
   const [reminders, setReminders] = useState([])
+  const [reminderCats, setReminderCats] = useState([])
   const [myInterests, setMyInterests] = useState([])
   const [icsToken, setIcsToken] = useState(null)
   const [orgName, setOrgName] = useState(null)
@@ -478,13 +481,30 @@ export default function StudentDashboard({ user, profile }) {
       .then(({ data }) => { if (data) setRecaps(data) })
   }, [user.id])
 
+  // Categorias próprias de lembrete (nome + cor escolhida), pedido do
+  // Gustavo 11/12. Recarregada sempre que o modal cria/edita/elimina uma,
+  // para o calendário mostrar sempre a cor atual, não só no momento em
+  // que a página abriu.
+  const loadReminderCats = useCallback(() => {
+    supabase.from('reminder_categories').select('id, name, color').eq('user_id', user.id).order('name')
+      .then(({ data }) => { if (data) setReminderCats(data) })
+  }, [user.id])
+
+  const reminderCatColors = useMemo(() => {
+    const map = {}
+    reminderCats.forEach(c => { map[c.name] = c.color })
+    return map
+  }, [reminderCats])
+
   /* ── Lembretes pessoais + token do feed ICS ── */
   useEffect(() => {
     supabase.from('personal_reminders')
-      .select('id, title, reminder_date, notes, done')
+      .select('id, title, reminder_date, reminder_time, notes, done, category')
       .eq('user_id', user.id).eq('done', false)
       .order('reminder_date', { ascending: true })
       .then(({ data }) => { if (data) setReminders(data) })
+
+    loadReminderCats()
 
     supabase.rpc('get_my_ics_token')
       .then(({ data }) => { if (data) setIcsToken(data) })
@@ -594,13 +614,19 @@ export default function StudentDashboard({ user, profile }) {
       if (t.due_date) list.push({ id: `t-${t.id}`, date: t.due_date, type: 'task', title: t.title, subtitle: t.classes?.name })
     })
     reminders.forEach(r => {
-      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null })
+      list.push({ id: `r-${r.id}`, date: r.reminder_date, type: 'reminder', title: r.title, subtitle: r.notes || null, time: r.reminder_time ? r.reminder_time.slice(0, 5) : null, category: r.category || null, categoryColor: r.category ? reminderCatColors[r.category] : null })
     })
     projects.forEach(p => {
       if (p.defense_date) list.push({ id: `d-${p.id}`, date: p.defense_date, type: 'defense', title: `Defesa — ${p.name}`, slug: p.slug })
     })
+    // Dentro do mesmo dia, quem tem hora vem primeiro ordenado por hora, sem
+    // hora fica no fim, para a hora opcional servir mesmo para organizar.
+    list.sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1
+      return (a.time || '99:99').localeCompare(b.time || '99:99')
+    })
     return list
-  }, [pendingTasks, reminders, projects])
+  }, [pendingTasks, reminders, projects, reminderCatColors])
 
   /* Últimos 7 dias: houve trabalho registado? Não é uma pontuação, é um
      espelho — mostra ao aluno o padrão dele. */
@@ -797,6 +823,7 @@ export default function StudentDashboard({ user, profile }) {
           initialDate={showAddReminder instanceof Date ? showAddReminder : new Date()}
           onClose={() => setShowAddReminder(null)}
           onCreated={r => setReminders(prev => [...prev, r].sort((a, b) => (a.reminder_date < b.reminder_date ? -1 : 1)))}
+          onCategoriesChanged={loadReminderCats}
         />
       )}
       {editingReminder && (
@@ -806,6 +833,7 @@ export default function StudentDashboard({ user, profile }) {
           onClose={() => setEditingReminder(null)}
           onSaved={r => setReminders(prev => prev.map(x => x.id === r.id ? r : x))}
           onDeleted={id => setReminders(prev => prev.filter(x => x.id !== id))}
+          onCategoriesChanged={loadReminderCats}
         />
       )}
       {showCalendarSync && (
@@ -923,18 +951,17 @@ export default function StudentDashboard({ user, profile }) {
           {/* Em mobile a pílula fica ao lado da saudação, não numa linha
               própria lá em baixo — pedido do Gustavo. Em desktop continua
               centrada por cima da grelha (sdb-tabs-row mais abaixo). */}
-          {isSchoolAccount && (
-            <div className="sdb-hero-tabs">
-              <SegmentedTabs
-                value={dashTab}
-                onChange={setDashTab}
-                options={[
-                  { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
-                  { id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> },
-                ]}
-              />
-            </div>
-          )}
+          <div className="sdb-hero-tabs">
+            <SegmentedTabs
+              value={dashTab}
+              onChange={setDashTab}
+              options={[
+                { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
+                ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
+                { id: 'agenda', label: 'Agenda', icon: <CalendarIcon size={14} /> },
+              ]}
+            />
+          </div>
         </header>
 
         <GtaGiveawayCard userId={user?.id} profile={profile} projectCount={projects.length} />
@@ -975,18 +1002,17 @@ export default function StudentDashboard({ user, profile }) {
         {/* ══════════════ PÍLULA PROJETOS / TURMA (desktop) ══════════════
             Versão de mobile vive no sdb-hero, ao lado da saudação — esta
             fica escondida por CSS abaixo de 900px (ver sdb-tabs-row). */}
-        {isSchoolAccount && (
-          <div className="sdb-tabs-row">
-            <SegmentedTabs
-              value={dashTab}
-              onChange={setDashTab}
-              options={[
-                { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
-                { id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> },
-              ]}
-            />
-          </div>
-        )}
+        <div className="sdb-tabs-row">
+          <SegmentedTabs
+            value={dashTab}
+            onChange={setDashTab}
+            options={[
+              { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
+              ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
+              { id: 'agenda', label: 'Agenda', icon: <CalendarIcon size={14} /> },
+            ]}
+          />
+        </div>
 
         {/* ══════════════ PROJETO DO MÊS ══════════════ */}
         {projectOfMonth && (() => {
@@ -1040,7 +1066,7 @@ export default function StudentDashboard({ user, profile }) {
         })()}
 
         {/* ══════════════ GRELHA ══════════════ */}
-        <div className={`sdb-grid${isEmptyState ? ' sdb-grid--empty' : ''}`}>
+        <div className={`sdb-grid${isEmptyState ? ' sdb-grid--empty' : ''}${dashTab === 'agenda' ? ' sdb-grid--agenda' : ''}`}>
 
           {/* ── Coluna principal ── */}
           <div className="sdb-col">
@@ -1397,9 +1423,33 @@ export default function StudentDashboard({ user, profile }) {
 
             </>}
 
+            {/* Tab "Agenda" (pedido do Gustavo, 10-11/12): primeira versão
+                só punha o widget pequeno maior, sem mais nada à volta,
+                pareceu incompleto. Agora é o AgendaFullPanel: alterna
+                Mês/Semana, lista de "Próximos" ao lado, legenda das
+                cores — e a coluna de contexto fica escondida de todo
+                nesta tab (ver mais abaixo), para o calendário ocupar o
+                ecrã a sério, sem nada a competir com ele. */}
+            {dashTab === 'agenda' && (
+              <div className="sdb-agenda-full">
+                <AgendaFullPanel
+                  events={calendarEvents}
+                  onAddReminder={date => setShowAddReminder(date instanceof Date ? date : new Date())}
+                  onSync={() => setShowCalendarSync(true)}
+                  onEventClick={handleEventClick}
+                  showDefense={isSchoolAccount}
+                />
+              </div>
+            )}
+
           </div>
 
           {/* ── Coluna de contexto ── */}
+          {/* Escondida de todo na tab Agenda (Gustavo, 11/12): com o
+              calendário a ecrã inteiro, o cartão de Potencial ao lado
+              ficava a competir, parecia duas colunas desequilibradas em
+              vez de um ecrã dedicado. */}
+          {dashTab !== 'agenda' && (
           <div className="sdb-col">
 
             {/* Por cima da Agenda, não na coluna principal: o Gustavo não
@@ -1415,12 +1465,13 @@ export default function StudentDashboard({ user, profile }) {
               </div>
             )}
 
-            {/* Só mostramos a Agenda nas duas tabs para contas B2C, que não
-                têm pílula nenhuma (dashTab fica sempre 'projetos'). Nas
-                contas de escola, a Agenda aparece só na tab Turma — tê-la
-                sempre visível nas duas tornava a troca de tab inútil para
-                metade do ecrã, o Gustavo notou isto. */}
-            {(!isSchoolAccount || dashTab === 'turma') && (
+            {/* Contas B2C: mostra este widget pequeno em todas as tabs
+                menos "Agenda" (onde já está a versão a ecrã inteiro, ver
+                acima, duplicar seria estranho). Contas de escola: continua
+                só na tab Turma, como já era — tê-la sempre visível nas
+                duas tornava a troca de tab inútil para metade do ecrã, o
+                Gustavo notou isto. */}
+            {((!isSchoolAccount && dashTab !== 'agenda') || dashTab === 'turma') && (
               <div className="sdb-o-agenda">
                 <AgendaPanel
                   events={calendarEvents}
@@ -1434,6 +1485,7 @@ export default function StudentDashboard({ user, profile }) {
             {!isEmptyState && potentialPanel}
 
           </div>
+          )}
         </div>
       </div>
     </div>

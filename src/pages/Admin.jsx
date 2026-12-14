@@ -1648,10 +1648,15 @@ function UsersTab({ users, projects, onToggleAdmin, onDeleteUser, onChangeRole, 
   const loginCountMap = activityStats?.login_counts || {}
   const journalMap = journalStats || {}
 
+  // Só entry_kind === 'full' conta como projeto a sério (mesmo critério já
+  // usado nas outras abas). Sem este filtro, ficheiros soltos da Biblioteca
+  // (logótipos, marca, etc.) inflacionavam a contagem aqui, ao contrário do
+  // separador "Projetos", que já filtrava certo (bug apanhado pelo
+  // Gustavo, 14/12, ao comparar "Joy Pereira" nos dois sítios: 5 aqui, 1 lá).
   const projectCount = {}
   const userTracking = {} // semanas de acompanhamento, melhor projeto de cada
   const userEntries = {} // { total, user, ai } somado por todos os projetos
-  projects.forEach(p => {
+  projects.filter(p => p.entry_kind === 'full').forEach(p => {
     if (!p.user_id) return
     projectCount[p.user_id] = (projectCount[p.user_id] || 0) + 1
     const js = journalMap[p.id]
