@@ -363,6 +363,22 @@
   outline-offset: 2px;
 }
 
+/* Rótulo de texto, para o botão não depender só do ícone de paleta
+   para ser descoberto (confirmado em 2026-12-14: 99,4% dos perfis
+   nunca escreveram bio, causa provável era este botão só com ícone). */
+.up-icon-btn.up-personalize-labeled {
+  width: auto;
+  padding: 0 var(--sp-3);
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .up-icon-btn.up-personalize-labeled span { display: none; }
+  .up-icon-btn.up-personalize-labeled { width: 34px; padding: 0; }
+}
+
 /* ── Section label ── */
 .up-section-label {
   font-size: 12px;

@@ -768,8 +768,9 @@ export default function UserProfile() {
 
               <div className="up-head-actions">
                 {isOwnProfile && (
-                  <button onClick={openCustomizer} className="up-icon-btn up-personalize" title="Editar perfil" aria-label="Editar perfil">
+                  <button onClick={openCustomizer} className="up-icon-btn up-personalize up-personalize-labeled" title="Editar perfil" aria-label="Editar perfil">
                     <Palette size={15} />
+                    <span>Editar perfil</span>
                   </button>
                 )}
                 {isOwnProfile && (
