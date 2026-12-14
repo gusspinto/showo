@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { RefreshCircleIcon as CalendarSync } from '@solar-icons/react/bold/refresh-circle'
-import { MaximizeSquare3Icon as Expand } from '@solar-icons/react/bold/maximize-square-3'
+import { AltArrowRightIcon as ArrowRight } from '@solar-icons/react/bold/alt-arrow-right'
 import MonthCalendar from './MonthCalendar'
 import AgendaFullPanel from './AgendaFullPanel'
 import Modal from '../ui/Modal'
@@ -24,14 +24,9 @@ export default function AgendaPanel({ events, onAddReminder, onSync, onEventClic
     <section className="sdb-panel sdb-agenda">
       <header className="sdb-panel-head">
         <span className="sdb-eyebrow">Agenda</span>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button className="sdb-sync-btn" onClick={() => setExpanded(true)} title="Ver agenda completa" aria-label="Ver agenda completa">
-            <Expand size={14} />
-          </button>
-          <button className="sdb-sync-btn" onClick={onSync}>
-            <CalendarSync size={14} /> Sincronizar
-          </button>
-        </div>
+        <button className="sdb-sync-btn" onClick={onSync}>
+          <CalendarSync size={14} /> Sincronizar
+        </button>
       </header>
 
       <MonthCalendar
@@ -40,8 +35,17 @@ export default function AgendaPanel({ events, onAddReminder, onSync, onEventClic
         onEventClick={onEventClick}
       />
 
+      {/* Antes era só um ícone de expandir ao lado de "Sincronizar",
+          pouco visível e sem dizer o que fazia (apontado pelo Gustavo,
+          14/12). Agora é um botão de texto, sempre visível por baixo do
+          calendário, mesmo padrão dos outros CTAs do dashboard ("Ver
+          guia", "Ver como"). */}
+      <button className="sdb-agenda-expand-btn" onClick={() => setExpanded(true)}>
+        Ver agenda completa <ArrowRight size={13} />
+      </button>
+
       {expanded && (
-        <Modal onClose={() => setExpanded(false)} title="Agenda" width={1040}>
+        <Modal onClose={() => setExpanded(false)} title="Agenda" width="min(94vw, 1240px)">
           <AgendaFullPanel
             events={events}
             onAddReminder={date => { setExpanded(false); onAddReminder?.(date instanceof Date ? date : new Date()) }}

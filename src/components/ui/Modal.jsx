@@ -1,6 +1,18 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { CloseIcon as X } from '@solar-icons/react/bold/close'
 
+/* 14/12: o modal da Agenda aparecia cortado por cima/não centrado em
+   ecrãs mais baixos, mesmo com o painel a caber. Causa real: este
+   componente nunca foi portalado, fica aninhado dentro da página que o
+   abriu. Qualquer página com a animação de entrada ".sdb-page"/
+   ".page-content" (translateY(0) com animation-fill-mode: both) deixa
+   um transform "parado" no computed style, mesmo a 0px — e um
+   antepassado com transform cria um novo "containing block" para
+   descendentes position:fixed, fazendo este modal passar a ficar
+   fixo relativamente a essa página (que rola e tem a altura do
+   conteúdo todo), não ao ecrã. Com createPortal para o body, o modal
+   fica sempre fora dessa árvore, imune a isto, em qualquer página. */
 export default function Modal({ children, onClose, title, subtitle, width = 440 }) {
   useEffect(() => {
     const handleEsc = (e) => { if (e.key === 'Escape') onClose() }
@@ -12,7 +24,7 @@ export default function Modal({ children, onClose, title, subtitle, width = 440 
     }
   }, [onClose])
 
-  return (
+  return createPortal(
     <div
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
@@ -86,7 +98,8 @@ export default function Modal({ children, onClose, title, subtitle, width = 440 
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
