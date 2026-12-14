@@ -513,6 +513,12 @@
 .agfull-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--sp-6); align-items: start; }
 .agfull-main { min-width: 0; }
 
+/* Dias do mês na Agenda completa (dentro do modal) encolhem com a
+   altura do ecrã, para a grelha caber sem precisar de scroll interno
+   no modal, o Gustavo notou isto (14/12). Só aqui — o widget pequeno
+   da sidebar (AgendaPanel) mantém os 38px fixos de sempre. */
+.agfull .mcal-day { height: clamp(26px, 5vh, 38px); }
+
 /* Linha de evento partilhada (vista Semana e vista Lista): ícone por tipo +
    título + hora opcional, borda à esquerda com a cor do tipo. */
 .agfull-row {
