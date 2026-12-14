@@ -449,8 +449,6 @@
    10/12), em vez do widget de 320px espremido na coluna de contexto.
    Largura máxima para a grelha do mês não ficar absurda em ecrãs muito
    largos, mas já bem mais espaço do que os 320px de sempre. */
-.sdb-grid--agenda { grid-template-columns: minmax(0, 1fr); }
-.sdb-agenda-full { max-width: 1040px; margin: 0 auto; width: 100%; }
 
 /* ── AgendaFullPanel (tab "Agenda" a ecrã inteiro) ──────────────────────── */
 .agfull {

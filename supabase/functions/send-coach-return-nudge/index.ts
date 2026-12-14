@@ -17,6 +17,12 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
    já é larga o suficiente para o cron semanal nunca perder ninguém, só
    atrasar o envio em até 7 dias dentro dessa janela.
 
+   ATUALIZAÇÃO 2026-12-14: removido o gate "quem está em onboarding não
+   recebe" (mesmo padrão já corrigido em send-featured-notification, 16/11,
+   e send-diary-return-nudge, nesta mesma data). O público desta campanha
+   também se sobrepõe quase sempre com onboarding recente, e check-cron-health
+   apanhou zero envios desde 02/12 por causa disto.
+
    Envia uma única vez por sempre (coach_nudge_sent_at), não é recorrente
    como o ciclo contínuo, isto é um empurrão pontual, não uma campanha.
 
@@ -183,10 +189,6 @@ Deno.serve(async (req) => {
           .maybeSingle()
         if (!testUserId) {
           if (!profile || profile.coach_nudge_sent_at || profile.coach_nudge_opted_out) continue
-          // Quem está a meio do onboarding já recebe 1 email por dia dessa
-          // sequência. Confirmado contra a BD em 2026-10-31 que isto
-          // estava a empilhar com este nudge no mesmo dia ("parece spam").
-          if (profile.onboarding_sequence_step != null && profile.onboarding_sequence_step < 14 && !profile.onboarding_opted_out) continue
         }
 
         const email = emailById.get(c.userId)

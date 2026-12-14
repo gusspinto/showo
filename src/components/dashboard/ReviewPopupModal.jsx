@@ -21,8 +21,10 @@ export default function ReviewPopupModal({ userId, projectId, onClose }) {
   const [consentPublic, setConsentPublic] = useState(false)
   const [status, setStatus] = useState('idle') // idle | sending | done | error
 
+  const needsMessage = consentPublic && message.trim().length < 10
+
   async function handleSubmit() {
-    if (!rating || status === 'sending') return
+    if (!rating || status === 'sending' || needsMessage) return
     setStatus('sending')
     const { error } = await supabase.from('testimonials').insert({
       user_id: userId,
@@ -79,7 +81,7 @@ export default function ReviewPopupModal({ userId, projectId, onClose }) {
               rows={3}
               value={message}
               onChange={e => setMessage(e.target.value)}
-              placeholder="O que gostaste, o que te chateou, o que mudavas."
+              placeholder="Numa frase: o que dirias a alguém que está a pensar experimentar o Showo?"
               style={{ width: '100%' }}
             />
 
@@ -93,11 +95,17 @@ export default function ReviewPopupModal({ userId, projectId, onClose }) {
               Podes usar isto como testemunho, para mostrar a outras pessoas o que o Showo faz de verdade.
             </label>
 
+            {needsMessage && (
+              <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: 13 }}>
+                Para usarmos como testemunho público, precisamos de uma frase tua, não só das estrelas.
+              </p>
+            )}
+
             {status === 'error' && (
               <p style={{ margin: 0, color: 'var(--color-error)', fontSize: 13 }}>Erro ao enviar. Tenta de novo.</p>
             )}
 
-            <Button fullWidth onClick={handleSubmit} disabled={!rating || status === 'sending'}>
+            <Button fullWidth onClick={handleSubmit} disabled={!rating || status === 'sending' || needsMessage}>
               {status === 'sending' ? 'A enviar...' : 'Enviar'}
             </Button>
           </>
