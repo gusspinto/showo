@@ -26,7 +26,6 @@ import { PinIcon as Pin } from '@solar-icons/react/bold/pin'
 import { Book2Icon as BookOpen } from '@solar-icons/react/bold/book-2'
 import { CloseIcon as X } from '@solar-icons/react/bold/close'
 import { LayersIcon as Layers } from '@solar-icons/react/bold/layers'
-import { CalendarIcon } from '@solar-icons/react/bold/calendar'
 import { SquareAcademicCapIcon as GraduationCap } from '@solar-icons/react/bold/square-academic-cap'
 import { UploadIcon as Upload } from '@solar-icons/react/bold/upload'
 import { ClipboardTextIcon as ClipboardCheck } from '@solar-icons/react/bold/clipboard-text'
@@ -45,7 +44,6 @@ import JournalComposer from '../components/dashboard/JournalComposer'
 import JournalDrawer from '../components/dashboard/JournalDrawer'
 import ReportPanel from '../components/dashboard/ReportPanel'
 import AgendaPanel from '../components/dashboard/AgendaPanel'
-import AgendaFullPanel from '../components/dashboard/AgendaFullPanel'
 import { ActivityPanel } from '../components/dashboard/RhythmPanel'
 import WeeklyRecap, { shouldShowRecap, RecapsPanel } from '../components/dashboard/WeeklyRecap'
 import WeeklyPostCard from '../components/dashboard/WeeklyPostCard'
@@ -958,7 +956,6 @@ export default function StudentDashboard({ user, profile }) {
               options={[
                 { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
                 ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
-                { id: 'agenda', label: 'Agenda', icon: <CalendarIcon size={14} /> },
               ]}
             />
           </div>
@@ -1009,7 +1006,6 @@ export default function StudentDashboard({ user, profile }) {
             options={[
               { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
               ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
-              { id: 'agenda', label: 'Agenda', icon: <CalendarIcon size={14} /> },
             ]}
           />
         </div>
@@ -1066,7 +1062,7 @@ export default function StudentDashboard({ user, profile }) {
         })()}
 
         {/* ══════════════ GRELHA ══════════════ */}
-        <div className={`sdb-grid${isEmptyState ? ' sdb-grid--empty' : ''}${dashTab === 'agenda' ? ' sdb-grid--agenda' : ''}`}>
+        <div className={`sdb-grid${isEmptyState ? ' sdb-grid--empty' : ''}`}>
 
           {/* ── Coluna principal ── */}
           <div className="sdb-col">
@@ -1423,55 +1419,18 @@ export default function StudentDashboard({ user, profile }) {
 
             </>}
 
-            {/* Tab "Agenda" (pedido do Gustavo, 10-11/12): primeira versão
-                só punha o widget pequeno maior, sem mais nada à volta,
-                pareceu incompleto. Agora é o AgendaFullPanel: alterna
-                Mês/Semana, lista de "Próximos" ao lado, legenda das
-                cores — e a coluna de contexto fica escondida de todo
-                nesta tab (ver mais abaixo), para o calendário ocupar o
-                ecrã a sério, sem nada a competir com ele. */}
-            {dashTab === 'agenda' && (
-              <div className="sdb-agenda-full">
-                <AgendaFullPanel
-                  events={calendarEvents}
-                  onAddReminder={date => setShowAddReminder(date instanceof Date ? date : new Date())}
-                  onSync={() => setShowCalendarSync(true)}
-                  onEventClick={handleEventClick}
-                  showDefense={isSchoolAccount}
-                />
-              </div>
-            )}
-
           </div>
 
           {/* ── Coluna de contexto ── */}
-          {/* Escondida de todo na tab Agenda (Gustavo, 11/12): com o
-              calendário a ecrã inteiro, o cartão de Potencial ao lado
-              ficava a competir, parecia duas colunas desequilibradas em
-              vez de um ecrã dedicado. */}
-          {dashTab !== 'agenda' && (
           <div className="sdb-col">
 
-            {/* Por cima da Agenda, não na coluna principal: o Gustavo não
-                gostou do cartão largo ali, competia com o resto do
-                dashboard. O WeeklyRecapTeaser já está desenhado para esta
-                largura (empilhado), não é o mesmo componente adaptado à
-                força. Mesma ordem em mobile, logo antes da Agenda
-                (sdb-o-recap tem o mesmo `order`, 8, e vem antes dela no
-                DOM, por isso aparece primeiro no empate). */}
             {!isSchoolAccount && planId === 'free' && !recapTeaserDismissed && (
               <div className="sdb-o-recap">
                 <WeeklyRecapTeaser userId={user.id} onDismiss={() => setRecapTeaserDismissed(true)} onUpgrade={() => setShowUpgradeModal('weeklyRecap')} />
               </div>
             )}
 
-            {/* Contas B2C: mostra este widget pequeno em todas as tabs
-                menos "Agenda" (onde já está a versão a ecrã inteiro, ver
-                acima, duplicar seria estranho). Contas de escola: continua
-                só na tab Turma, como já era — tê-la sempre visível nas
-                duas tornava a troca de tab inútil para metade do ecrã, o
-                Gustavo notou isto. */}
-            {((!isSchoolAccount && dashTab !== 'agenda') || dashTab === 'turma') && (
+            {(!isSchoolAccount || dashTab === 'turma') && (
               <div className="sdb-o-agenda">
                 <AgendaPanel
                   events={calendarEvents}
