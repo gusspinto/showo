@@ -45,7 +45,7 @@ export default function AgendaPanel({ events, onAddReminder, onSync, onEventClic
       </button>
 
       {expanded && (
-        <Modal onClose={() => setExpanded(false)} title="Agenda" width={1040}>
+        <Modal onClose={() => setExpanded(false)} title="Agenda" width="min(94vw, 1240px)">
           <AgendaFullPanel
             events={events}
             onAddReminder={date => { setExpanded(false); onAddReminder?.(date instanceof Date ? date : new Date()) }}
