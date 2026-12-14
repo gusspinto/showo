@@ -15,6 +15,14 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
    A janela de 7 dias de largura (2 a 9) cobre com folga o intervalo entre
    duas corridas semanais, sem deixar ninguém a meio por sorte do calendário.
 
+   ATUALIZAÇÃO 2026-12-14: removido o gate "quem está em onboarding não
+   recebe" (mesmo padrão já corrigido em send-featured-notification, 16/11,
+   e send-project-activation-nudge, 03/12). Confirmado contra a BD: quem
+   escreveu a primeira entrada de diário há pouco é quase sempre conta
+   recente, ainda dentro dos 14 dias de onboarding, por isso o gate
+   descartava 4 de 6 candidatos reais, todas as semanas, silenciosamente.
+   check-cron-health só apanhou isto porque zero emails saíram desde 24/11.
+
    ATUALIZAÇÃO 2026-12-01: era "uma única vez por sempre", decisão explícita
    do Gustavo para passar a repetir com um intervalo mínimo
    (REPEAT_COOLDOWN_DAYS), mesmo padrão do saturday_nudge (6 dias) e do
@@ -190,9 +198,6 @@ Deno.serve(async (req) => {
           if (!profile || profile.diary_return_nudge_opted_out) { skipped++; continue }
           const sentAt = profile.diary_return_nudge_sent_at ? new Date(profile.diary_return_nudge_sent_at) : null
           if (sentAt && sentAt > new Date(now.getTime() - REPEAT_COOLDOWN_DAYS * 86400000)) { skipped++; continue }
-          // Quem está a meio do onboarding já recebe 1 email por dia dessa
-          // sequência, mesma regra aplicada às outras campanhas em 2026-10-31.
-          if (profile.onboarding_sequence_step != null && profile.onboarding_sequence_step < 14 && !profile.onboarding_opted_out) { skipped++; continue }
         }
 
         const email = emailById.get(c.user_id)
