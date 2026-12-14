@@ -1437,6 +1437,7 @@ export default function StudentDashboard({ user, profile }) {
                   onAddReminder={date => setShowAddReminder(date instanceof Date ? date : new Date())}
                   onSync={() => setShowCalendarSync(true)}
                   onEventClick={handleEventClick}
+                  showDefense={isSchoolAccount}
                 />
               </div>
             )}
