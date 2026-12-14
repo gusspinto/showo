@@ -1455,7 +1455,6 @@ export default function StudentDashboard({ user, profile }) {
             {!isEmptyState && potentialPanel}
 
           </div>
-          )}
         </div>
       </div>
     </div>
