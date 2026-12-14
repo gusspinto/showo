@@ -948,17 +948,23 @@ export default function StudentDashboard({ user, profile }) {
           </div>
           {/* Em mobile a pílula fica ao lado da saudação, não numa linha
               própria lá em baixo — pedido do Gustavo. Em desktop continua
-              centrada por cima da grelha (sdb-tabs-row mais abaixo). */}
+              centrada por cima da grelha (sdb-tabs-row mais abaixo).
+              Sem Turma (conta não-escola), "Projetos" ficava sozinha a
+              flutuar sem fazer nada — o Gustavo achou estranho (14/12),
+              por isso a pílula só aparece quando há mesmo escolha entre
+              duas opções. */}
+          {isSchoolAccount && (
           <div className="sdb-hero-tabs">
             <SegmentedTabs
               value={dashTab}
               onChange={setDashTab}
               options={[
                 { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
-                ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
+                { id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> },
               ]}
             />
           </div>
+          )}
         </header>
 
         <GtaGiveawayCard userId={user?.id} profile={profile} projectCount={projects.length} />
@@ -998,17 +1004,21 @@ export default function StudentDashboard({ user, profile }) {
 
         {/* ══════════════ PÍLULA PROJETOS / TURMA (desktop) ══════════════
             Versão de mobile vive no sdb-hero, ao lado da saudação — esta
-            fica escondida por CSS abaixo de 900px (ver sdb-tabs-row). */}
+            fica escondida por CSS abaixo de 900px (ver sdb-tabs-row).
+            Só aparece com Turma a sério (conta de escola), mesma razão
+            do sdb-hero-tabs acima. */}
+        {isSchoolAccount && (
         <div className="sdb-tabs-row">
           <SegmentedTabs
             value={dashTab}
             onChange={setDashTab}
             options={[
               { id: 'projetos', label: 'Projetos', icon: <Layers size={14} /> },
-              ...(isSchoolAccount ? [{ id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> }] : []),
+              { id: 'turma', label: 'Turma', icon: <GraduationCap size={14} /> },
             ]}
           />
         </div>
+        )}
 
         {/* ══════════════ PROJETO DO MÊS ══════════════ */}
         {projectOfMonth && (() => {
