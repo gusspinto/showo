@@ -188,7 +188,6 @@ export default function AgendaFullPanel({ events = [], onAddReminder, onEventCli
   return (
     <div className="agfull">
       <header className="agfull-head">
-        <span className="sdb-eyebrow">Agenda</span>
         <div className="agfull-head-actions">
           <div className="agfull-view-toggle" role="radiogroup" aria-label="Vista">
             <button role="radio" aria-checked={view === 'month'} className={view === 'month' ? 'is-on' : ''} onClick={() => setView('month')}>Mês</button>
