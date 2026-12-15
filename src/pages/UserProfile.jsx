@@ -13,6 +13,7 @@ import { CloseIcon as X } from '@solar-icons/react/bold/close'
 import { DownloadIcon as Download } from '@solar-icons/react/bold/download'
 import { EyeIcon as Eye } from '@solar-icons/react/bold/eye'
 import { QrCodeIcon as QrCode } from '@solar-icons/react/bold/qr-code'
+import { CameraIcon as Camera } from '@solar-icons/react/bold/camera'
 import { SquareArrowRightUpIcon as ExternalLink } from '@solar-icons/react/bold/square-arrow-right-up'
 import { PaletteIcon as Palette } from '@solar-icons/react/bold/palette'
 import { ArrowRightIcon as ArrowRight } from '@solar-icons/react/bold/arrow-right'
@@ -26,6 +27,7 @@ import { SquareAcademicCapIcon as GraduationCap } from '@solar-icons/react/bold/
 import { PlaneIcon as Send } from '@solar-icons/react/bold/plane'
 import ConvidarVagaModal from '../components/ConvidarVagaModal'
 import ProfileCustomizer from '../components/ProfileCustomizer'
+import { AvatarLightbox } from '../components/AvatarLightbox'
 import LibFileViewer from '../components/LibFileViewer'
 import { PlanBadge } from '../components/PlanGate'
 import { DocumentTextIcon as FileText } from '@solar-icons/react/bold/document-text'
@@ -169,10 +171,26 @@ const HEATMAP_RANGES = [
  * inteiro é muita célula vazia para quem só começou agora. */
 function ActivityHeatmap({ allColumns }) {
   const [rangeWeeks, setRangeWeeks] = useState(26)
+  const [canScroll, setCanScroll] = useState(false)
+  const scrollRef = useRef(null)
   const columns = allColumns.slice(-rangeWeeks)
   const allDays = columns.flat().filter(Boolean)
   const total = allDays.reduce((s, d) => s + d.count, 0)
   const everHadActivity = allColumns.some(col => col.some(d => d && d.count > 0))
+
+  // O desvanecido na borda direita só faz sentido quando a grelha excede a
+  // largura visível a sério, sem isto aparecia sempre, mesmo em ecrãs
+  // largos onde a grelha cabe toda, uma faixa escura sem função nenhuma.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const check = () => setCanScroll(el.scrollWidth > el.clientWidth + 1)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [rangeWeeks, allColumns])
+
   if (!everHadActivity) return null
   const maxDay = Math.max(1, ...allDays.map(d => d.count))
   const rangeLabel = HEATMAP_RANGES.find(r => r.weeks === rangeWeeks)?.label
@@ -204,8 +222,8 @@ function ActivityHeatmap({ allColumns }) {
           ))}
         </div>
       </div>
-      <div className="up-heatmap-scrollwrap">
-      <div className="up-heatmap-scroll">
+      <div className={`up-heatmap-scrollwrap${canScroll ? ' can-scroll' : ''}`}>
+      <div className="up-heatmap-scroll" ref={scrollRef}>
         <div className="up-heatmap-body">
           <div className="up-heatmap-daylabels">
             {HEATMAP_DAY_ROWS.map((label, i) => <span key={i}>{label}</span>)}
@@ -324,7 +342,8 @@ function ProfileSkeleton() {
 export default function UserProfile() {
   const { username } = useParams()
   const navigate = useNavigate()
-  const { user, profile: myProfile, isAdmin } = useAuth()
+  const { user, profile: myProfile, isAdmin, refreshProfile } = useAuth()
+  const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false)
   const isRecruiter = myProfile?.role === 'recrutador' || myProfile?.role === 'empresa'
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [profile, setProfile] = useState(null)
@@ -344,6 +363,8 @@ export default function UserProfile() {
   const [showInvite, setShowInvite] = useState(false)
   const [viewingFile, setViewingFile] = useState(null)
   const [customizing, setCustomizing] = useState(false)
+  const [skillsReviewOpen, setSkillsReviewOpen] = useState(false)
+  const [revealSkillRemove, setRevealSkillRemove] = useState(null)
   const [draftAppearance, setDraftAppearance] = useState({})
   const [draftHeadline, setDraftHeadline] = useState('')
   const [draftFullName, setDraftFullName] = useState('')
@@ -483,6 +504,15 @@ export default function UserProfile() {
       .then(({ data }) => setRecruiterVagas(data || []))
   }, [user, isRecruiter])
 
+  // A .nb-topbar (Plus/feedback/conta) é fixed e ia até right:20px sempre,
+  // mesmo com este painel aberto por cima, por isso ficava a tapar-lhe o
+  // topo. Com este painel aberto, a .nb-topbar pára antes da borda
+  // esquerda do painel (ver Navbar.css).
+  useEffect(() => {
+    document.body.classList.toggle('customizer-open', customizing)
+    return () => document.body.classList.remove('customizer-open')
+  }, [customizing])
+
   // Portfolio view tracking — mirrors the project view counter on ProjectPage.
   // Bump profiles.views once per browser session per profile, and (after a short
   // dwell, so a quick bounce doesn't count) fire the "someone viewed your
@@ -594,6 +624,15 @@ export default function UserProfile() {
   async function addSkillToProfile(skill) {
     if (!isOwnProfile || manualSkills.some(m => norm(m) === norm(skill))) return
     const next = [...manualSkills, skill].slice(0, 12)
+    setProfile(p => ({ ...p, skills: next }))
+    await supabase.from('profiles').update({ skills: next }).eq('id', user.id)
+  }
+
+  // Remoção rápida direto no perfil (hover + X no chip), sem ter de abrir o
+  // painel lateral só para tirar uma competência.
+  async function removeSkillFromProfile(skill) {
+    if (!isOwnProfile) return
+    const next = manualSkills.filter(s => norm(s) !== norm(skill))
     setProfile(p => ({ ...p, skills: next }))
     await supabase.from('profiles').update({ skills: next }).eq('id', user.id)
   }
@@ -726,10 +765,39 @@ export default function UserProfile() {
 
         {/* ── Cabeçalho: portefólio, alinhado à esquerda, sem cartão ── */}
         <header className="up-head">
-          {profile.avatar_url
-            ? <img src={profile.avatar_url} alt={displayName} className="up-avatar" />
-            : <div className="up-avatar-placeholder">{displayName[0].toUpperCase()}</div>
-          }
+          <button type="button" onClick={() => setAvatarLightboxOpen(true)}
+            aria-label={isOwnProfile ? 'Mudar foto de perfil' : `Ver foto de ${displayName}`}
+            className={isOwnProfile ? 'up-avatar-btn' : undefined}
+            style={{ position: 'relative', background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }}>
+            {profile.avatar_url
+              ? <img src={profile.avatar_url} alt={displayName} className="up-avatar" />
+              : <div className="up-avatar-placeholder">{displayName[0].toUpperCase()}</div>
+            }
+            {/* Selo fixo (nunca dependente de hover, que em ecrãs de toque
+                nem sempre dispara) de que dá para clicar e mudar a foto, só
+                para o dono. Mesmo padrão visual do selo de verificado da
+                EmpresaPage: círculo pequeno encostado ao canto. */}
+            {isOwnProfile && (
+              <span className="up-avatar-camera-badge" aria-hidden="true">
+                <Camera size={14} />
+              </span>
+            )}
+          </button>
+
+          {avatarLightboxOpen && (
+            <AvatarLightbox
+              userId={profile.id}
+              imageUrl={profile.avatar_url}
+              name={displayName}
+              bg="var(--color-bg-alt)"
+              fallbackColor="var(--color-text-tertiary)"
+              shape="circle"
+              isOwner={isOwnProfile}
+              onUploaded={(url) => { setProfile(p => ({ ...p, avatar_url: url })); refreshProfile(); setAvatarLightboxOpen(false) }}
+              onRemoved={() => { setProfile(p => ({ ...p, avatar_url: null })); refreshProfile(); setAvatarLightboxOpen(false) }}
+              onClose={() => setAvatarLightboxOpen(false)}
+            />
+          )}
 
           <div className="up-head-main">
             <div className="up-head-top">
@@ -809,6 +877,92 @@ export default function UserProfile() {
           </div>
         </header>
 
+        {/* ── Competências: junto da identidade (nome, frase, bio), não
+             isolada lá em baixo depois dos projetos sem ligação a nada.
+             Para o dono, mostra-se sempre (mesmo vazia), com atalho para
+             editar ali mesmo; visitantes só veem se houver algo a mostrar. ── */}
+        {(isOwnProfile || manualSkills.length > 0 || suggestedSkills.length > 0 || projectTech.length > 0) && (
+          <div className="up-skills-section">
+
+            {/* Review: sugestões da IA (só o dono) */}
+            {isOwnProfile && (pendingSkills.length > 0 || pendingTech.length > 0) && (
+              <details className="up-skills-review" open={skillsReviewOpen} onToggle={e => setSkillsReviewOpen(e.target.open)}>
+                <summary className="up-skills-review-summary">
+                  <span className="up-skills-review-title">A IA encontrou {pendingSkills.length + pendingTech.length} sugestões</span>
+                  <span className="up-skills-review-hint">{skillsReviewOpen ? 'Fechar' : 'Ver'}</span>
+                </summary>
+                <div className="up-chips-row">
+                  {[...pendingSkills.map(s => ({ ...s, kind: 'skill' })), ...pendingTech.map(t => ({ ...t, kind: 'tech' }))].map(item => (
+                    <span key={item.kind + item.label} className="up-chip up-chip--pending">
+                      {item.label}
+                      <button onClick={() => confirmSuggestion(item.kind, item.label, item.projectIds)} title="Confirmar" className="up-chip-act up-chip-act--ok"><Check size={12} /></button>
+                      <button onClick={() => dismissSuggestion(item.kind, item.label, item.projectIds)} title="Dispensar" className="up-chip-act"><X size={12} /></button>
+                    </span>
+                  ))}
+                </div>
+              </details>
+            )}
+
+            <div className="up-work-head">
+              <p className="up-section-label">Competências</p>
+              {isOwnProfile && (
+                <button className="up-work-add" onClick={openCustomizer}
+                  title="Adicionar ou editar competências" aria-label="Adicionar ou editar competências">
+                  <Plus size={13} />
+                </button>
+              )}
+            </div>
+
+            {(manualSkills.length > 0 || suggestedSkills.length > 0) ? (
+              <div className="up-chips-row">
+                {manualSkills.map(skill => {
+                  const n = proofCount(skill)
+                  const revealed = revealSkillRemove === skill
+                  return (
+                    <span key={skill}
+                      className={`up-chip${n > 0 ? ' up-chip--proven' : ''}${isOwnProfile ? ' up-chip--manual' : ''}${revealed ? ' up-chip--manual-open' : ''}`}
+                      title={n > 0 ? `Demonstrada em ${n} projeto${n !== 1 ? 's' : ''}` : undefined}
+                      onClick={isOwnProfile ? () => setRevealSkillRemove(prev => prev === skill ? null : skill) : undefined}
+                      style={isOwnProfile ? { cursor: 'pointer' } : undefined}>
+                      {n > 0 && <Check size={11} />} {skill}
+                      {isOwnProfile && (
+                        <button type="button" className="up-chip-remove"
+                          onClick={e => { e.stopPropagation(); removeSkillFromProfile(skill) }}
+                          title="Remover" aria-label={`Remover ${skill}`}>
+                          <X size={11} />
+                        </button>
+                      )}
+                    </span>
+                  )
+                })}
+                {suggestedSkills.map(skill => (
+                  isOwnProfile ? (
+                    <button key={skill} className="up-chip up-chip--add" onClick={() => addSkillToProfile(skill)}
+                      title="Demonstrada nos teus projetos — adicionar à lista">
+                      <Check size={11} /> {skill} <Plus size={11} />
+                    </button>
+                  ) : (
+                    <span key={skill} className="up-chip up-chip--proven"><Check size={11} /> {skill}</span>
+                  )
+                ))}
+              </div>
+            ) : isOwnProfile && (
+              <p className="up-skills-empty">Ainda sem competências. Adiciona as tuas ou deixa a IA sugerir a partir dos teus projetos.</p>
+            )}
+
+            {projectTech.length > 0 && (
+              <>
+                <p className="up-section-label" style={{ marginTop: 28 }}>Tecnologias</p>
+                <div className="up-chips-row">
+                  {projectTech.map(t => (
+                    <span key={t} className="up-chip up-chip--tech" onClick={() => navigate(`/explorar?tech=${encodeURIComponent(t)}`)} role="link" tabIndex={0}>{t}</span>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {activityDaily && activityDaily.length > 0 && (
           <ActivityHeatmap allColumns={dailyGrid(activityDaily, 52)} />
         )}
@@ -872,69 +1026,6 @@ export default function UserProfile() {
           )}
         </div>
 
-        {/* ── Competências ── */}
-        {(manualSkills.length > 0 || suggestedSkills.length > 0 || projectTech.length > 0 || pendingSkills.length > 0 || pendingTech.length > 0) && (
-          <div className="up-skills-section">
-
-            {/* Review: sugestões da IA (só o dono) */}
-            {isOwnProfile && (pendingSkills.length > 0 || pendingTech.length > 0) && (
-              <details className="up-skills-review">
-                <summary className="up-skills-review-summary">
-                  <span className="up-skills-review-title">A IA encontrou {pendingSkills.length + pendingTech.length} sugestões</span>
-                  <span className="up-skills-review-hint">Ver</span>
-                </summary>
-                <p className="up-skills-review-sub">Confirma o que faz sentido. Só aparece no perfil depois de confirmares.</p>
-                <div className="up-chips-row">
-                  {[...pendingSkills.map(s => ({ ...s, kind: 'skill' })), ...pendingTech.map(t => ({ ...t, kind: 'tech' }))].map(item => (
-                    <span key={item.kind + item.label} className="up-chip up-chip--pending">
-                      {item.label}
-                      <button onClick={() => confirmSuggestion(item.kind, item.label, item.projectIds)} title="Confirmar" className="up-chip-act up-chip-act--ok"><Check size={12} /></button>
-                      <button onClick={() => dismissSuggestion(item.kind, item.label, item.projectIds)} title="Dispensar" className="up-chip-act"><X size={12} /></button>
-                    </span>
-                  ))}
-                </div>
-              </details>
-            )}
-
-            {(manualSkills.length > 0 || suggestedSkills.length > 0) && (
-              <>
-                <p className="up-section-label">Competências</p>
-                <div className="up-chips-row">
-                  {manualSkills.map(skill => {
-                    const n = proofCount(skill)
-                    return (
-                      <span key={skill} className={`up-chip${n > 0 ? ' up-chip--proven' : ''}`}
-                        title={n > 0 ? `Demonstrada em ${n} projeto${n !== 1 ? 's' : ''}` : undefined}>
-                        {n > 0 && <Check size={11} />} {skill}
-                      </span>
-                    )
-                  })}
-                  {suggestedSkills.map(skill => (
-                    isOwnProfile ? (
-                      <button key={skill} className="up-chip up-chip--add" onClick={() => addSkillToProfile(skill)}
-                        title="Demonstrada nos teus projetos — adicionar à lista">
-                        <Check size={11} /> {skill} <Plus size={11} />
-                      </button>
-                    ) : (
-                      <span key={skill} className="up-chip up-chip--proven"><Check size={11} /> {skill}</span>
-                    )
-                  ))}
-                </div>
-              </>
-            )}
-
-            {projectTech.length > 0 && (
-              <>
-                <p className="up-section-label" style={{ marginTop: 28 }}>Tecnologias</p>
-                <div className="up-chips-row">
-                  {projectTech.map(t => (
-                    <span key={t} className="up-chip up-chip--tech" onClick={() => navigate(`/explorar?tech=${encodeURIComponent(t)}`)} role="link" tabIndex={0}>{t}</span>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
         </div>
       </div>
 

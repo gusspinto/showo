@@ -145,6 +145,18 @@
   --shadow-md:  0 2px 8px rgba(0,0,0,0.45);
   --shadow-lg:  0 4px 16px rgba(0,0,0,0.50);
   --shadow-xl:  0 8px 32px rgba(0,0,0,0.55);
+
+  /* ── Intensidade da atmosfera de marca do perfil (UserProfile.css,
+     --up-accent). Um glow saturado lê-se bem sobre fundo escuro, mas a
+     mesma % sobre fundo claro fica a um pastel lavado, por isso cada tema
+     tem a sua própria intensidade em vez de uma % fixa para os dois. */
+  --up-wash-pct:       30%;
+  --up-shadow-pct:     42%;
+  --up-shadow-pct-sm:  32%;
+  /* Vidro do cartão do perfil (UserProfile.css, .up-profile-card/.up-empty).
+     No escuro, --color-glass (branco bem transparente) já destaca-se do
+     fundo preto sozinho. Sem override aqui, por isso. */
+  --up-card-glass:     var(--color-glass);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -210,6 +222,20 @@ body.light {
   --shadow-md:  0 2px 8px rgba(0,0,0,0.06);
   --shadow-lg:  0 4px 16px rgba(0,0,0,0.08);
   --shadow-xl:  0 8px 32px rgba(0,0,0,0.10);
+
+  /* Ver nota em :root. O mix passa a ser em oklch (UserProfile.css), que
+     guarda mais croma ao clarear do que srgb, por isso aqui já não precisa
+     de ser tão baixo quanto antes para não ficar lavado, só precisa de
+     ficar visivelmente mais contido do que no escuro. */
+  --up-wash-pct:       22%;
+  --up-shadow-pct:     30%;
+  --up-shadow-pct-sm:  22%;
+  /* Ver nota em :root. No claro, --color-glass é branco quase opaco sobre
+     uma página quase branca, o cartão mal se separa dela. Vidro escuro
+     translúcido em vez disso: o cartão fica visivelmente mais escuro do
+     que a página (contraste a sério, não só a borda), e o desfoque por
+     baixo continua a deixar passar a atmosfera da cor, só mais funda. */
+  --up-card-glass:     rgba(15, 18, 26, 0.10);
 }
 
 /* ── Professor: reaproveita as cores de sucesso como acento em vez do azul do

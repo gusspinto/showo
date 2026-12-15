@@ -1,5 +1,15 @@
 /* ══ UserProfile ══════════════════════════════════════════════════════════════ */
 
+/* Mesmo espaço entre TODAS as secções de topo do perfil (identidade,
+   registos/heatmap, projetos, competências), em vez de cada uma ter o seu
+   próprio número afinado à parte. Só margin-top em cada secção (nunca
+   margin-bottom na anterior), para não haver dois valores a somar/colidir
+   na mesma fronteira. */
+.up-root {
+  --up-section-gap: 56px;
+  --up-section-gap-mobile: 44px;
+}
+
 /* ── Skeleton ── */
 .up-skeleton-header {
   background: var(--color-surface);
@@ -22,16 +32,39 @@
   margin-top: 14px;
 }
 
+/* ── Fundo da página com atmosfera na cor de marca do perfil (--up-accent,
+   ver profileAppearance.js). color-mix() parte sempre de --color-bg, que já
+   é escuro no tema escuro e claro no tema claro, por isso o resultado
+   acompanha o tema sozinho, sem JS nenhum. O cartão de vidro por cima
+   (.up-profile-card) não muda de cor, só a página à volta dele. A
+   intensidade (--up-wash-pct) vem dos tokens, mais contida no tema claro.
+   O mix é em oklch, não srgb: misturar em srgb com um fundo quase branco
+   lava a cor (perde croma depressa ao clarear), oklch mantém o croma mais
+   tempo, por isso a cor continua reconhecível em vez de virar pastel sem
+   nome. Sem cor escolhida, --up-accent não existe (ver profileAppearance.js)
+   e o fallback aqui é o próprio --color-bg, por isso o mix dá --color-bg
+   outra vez, sem tinta nenhuma, de propósito: a cor é um sinal de
+   personalização, não um azul automático que todos os perfis teriam à
+   nascença. */
+.bg-page.up-root {
+  background: radial-gradient(ellipse 1100px 520px at 50% 0%,
+    color-mix(in oklch, var(--up-accent, var(--color-bg)) var(--up-wash-pct, 30%), var(--color-bg)) 0%,
+    var(--color-bg) 72%);
+}
+
 /* ── Cartão grande à volta de todo o conteúdo do perfil (cabeçalho,
    projetos, competências), mesmo tratamento visual do .settings-card:
-   fundo e borda "vidro", não fundo plano da página sem moldura nenhuma. ── */
+   fundo e borda "vidro", não fundo plano da página sem moldura nenhuma.
+   A sombra usa a mesma --up-accent, para o cartão parecer iluminado pela
+   atmosfera da página, não só mais um retângulo em cima dela. ── */
 .up-profile-card {
-  background: var(--color-glass);
+  background: var(--up-card-glass, var(--color-glass));
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--color-glass-border);
   border-radius: var(--radius-xl, 20px);
   padding: 32px 32px 40px;
+  box-shadow: 0 32px 80px -24px color-mix(in oklch, var(--up-accent, transparent) var(--up-shadow-pct, 42%), transparent);
 }
 @media (max-width: 860px) {
   .up-profile-card { padding: 22px 18px 28px; border-radius: 16px; }
@@ -82,6 +115,22 @@
   border: 1px solid var(--color-border);
 }
 .up-avatar { object-fit: cover; }
+
+/* Selo fixo de câmara no canto do avatar, sempre visível para o dono (não
+   depende de :hover, que em ecrãs de toque nem sempre dispara como no
+   desktop). Mesmo padrão do selo de verificado da EmpresaPage: círculo
+   pequeno encostado ao canto, com a cor de fundo da página a "recortar"
+   a borda do avatar por baixo. */
+.up-avatar-camera-badge {
+  position: absolute; bottom: -2px; right: -2px;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border: 2px solid var(--color-bg);
+  pointer-events: none;
+}
+
 .up-avatar-placeholder {
   background: var(--color-bg-alt);
   display: flex;
@@ -234,8 +283,8 @@
 }
 .up-meta-link:hover { color: var(--color-text); text-decoration: underline; }
 
-/* ── Secção Competências ── */
-.up-skills-section { margin-top: 40px; }
+/* ── Secção Competências: mesmo espaço de --up-section-gap. ── */
+.up-skills-section { margin-top: var(--up-section-gap, 56px); }
 .up-skills-sub {
   margin: 14px 0 10px;
   font-size: 12px;
@@ -262,7 +311,6 @@
 .up-skills-review-hint { font-size: 12px; font-weight: 600; color: var(--color-primary); }
 .up-skills-review[open] .up-skills-review-hint { color: var(--color-text-tertiary); }
 .up-skills-review[open] .up-skills-review-summary { margin-bottom: 3px; }
-.up-skills-review-sub { margin: 3px 0 12px; font-size: 12px; color: var(--color-text-tertiary); }
 
 .up-chip--pending {
   gap: 6px;
@@ -278,6 +326,41 @@
 }
 .up-chip-act:hover { background: var(--color-error-subtle); color: var(--color-error); }
 .up-chip-act--ok:hover { background: var(--color-success-subtle); color: var(--color-success); }
+
+/* Remoção rápida de competências, direto no perfil: o X fica encolhido e
+   invisível até passar o rato no chip, depois "expande" ao lado do texto,
+   em vez de estar sempre visível a poluir a lista toda. Mesmo estilo de
+   botão do X usado no cartão de sugestões da IA (.up-chip-act), só com a
+   largura a animar de 0 em vez de estar sempre à mostra.
+   O :hover só entra dentro de (hover:hover) e (pointer:fine), ou seja,
+   só com rato a sério. Sem isto, em Chrome Android (e no Chromium com
+   emulação de touch) um toque deixa o elemento preso em :hover até se
+   tocar noutro sítio, por isso o botão nunca mais fechava ao tocar outra
+   vez: a classe .up-chip--manual-open (ligada por clique/toque no
+   próprio chip, ver UserProfile.jsx) é o único mecanismo em touch, sem
+   depender de :hover nenhum, por isso fecha sempre que se volta a tocar. */
+.up-chip--manual { transition: padding-right 0.15s; }
+.up-chip-remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 0; height: 18px; min-height: 0; padding: 0; margin: 0; border: none;
+  border-radius: var(--radius-sm); cursor: pointer; overflow: hidden;
+  background: transparent; color: var(--color-text-secondary); flex-shrink: 0;
+  opacity: 0; transition: width 0.15s, margin-left 0.15s, opacity 0.15s, color 0.15s, background 0.15s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .up-chip--manual:hover .up-chip-remove {
+    width: 18px; margin-left: 7px; opacity: 1;
+    background: var(--color-surface-hover);
+  }
+}
+.up-chip--manual-open .up-chip-remove,
+.up-chip-remove:focus-visible {
+  width: 18px; margin-left: 7px; opacity: 1;
+  background: var(--color-surface-hover);
+}
+.up-chip-remove:hover { color: var(--color-error); background: var(--color-error-subtle); }
+
+.up-skills-empty { margin: 0; font-size: 13px; color: var(--color-text-tertiary); }
 
 /* ── Action buttons ── */
 .up-action-btn {
@@ -511,7 +594,11 @@
   .up-profile-items { grid-template-columns: 1fr; }
 }
 
-/* ── Project card ── */
+/* ── Project card ── Sem sombra com blur por cartão (ver lição de
+   performance): com uma grelha de muitos projetos, uma box-shadow com
+   blur-radius grande por elemento é cara de pintar, multiplicada pelo
+   número de cartões. A atmosfera da cor fica só no cartão principal (um
+   elemento só), aqui é só borda, como era antes da cor de marca. */
 .up-project-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -618,7 +705,7 @@
 .up-pf-row-api { display: flex; margin-top: 2px; }
 
 /* ── Heatmap de atividade agregado (todos os projetos) ── */
-.up-heatmap { margin: 12px 0 28px; }
+.up-heatmap { margin: var(--up-section-gap, 56px) 0 0; }
 /* Título e os 3 botões (3 meses / 6 meses / 1 ano) na mesma linha, também
    em mobile — antes os botões desciam para uma linha própria. */
 .up-heatmap-head {
@@ -644,14 +731,20 @@
 }
 .up-heatmap-scrollwrap { position: relative; }
 .up-heatmap-scroll { overflow-x: auto; display: flex; justify-content: center; }
-/* Pista de que a grelha desliza — sem isto, num ecrã estreito parece só
- * cortada a meio em vez de "arrasta para o lado". Fica fora do próprio
- * elemento com scroll (senão o desvanecido arrastava-se com o conteúdo
- * em vez de ficar fixo na borda visível), sobreposto ao seu canto
- * direito; pointer-events: none não bloqueia o scroll nem o hover. */
-.up-heatmap-scrollwrap::after {
+/* Pista de que a grelha desliza, só quando há mesmo scroll disponível
+   (classe .can-scroll, calculada em JS por comparar scrollWidth com
+   clientWidth), sem isto a faixa aparecia sempre, mesmo em ecrãs largos
+   onde a grelha cabe toda, uma barra escura sem função nenhuma ali. A cor
+   segue o vidro do próprio cartão (--up-card-glass), não --color-bg: o
+   cartão deixou de ser opaco (tem blur e deixa passar a atmosfera da
+   página), por isso desvanecer para uma cor sólida criava um corte visível
+   em vez de se misturar. Fica fora do próprio elemento com scroll (senão o
+   desvanecido arrastava-se com o conteúdo em vez de ficar fixo na borda
+   visível), sobreposto ao seu canto direito; pointer-events: none não
+   bloqueia o scroll nem o hover. */
+.up-heatmap-scrollwrap.can-scroll::after {
   content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 28px;
-  background: linear-gradient(to right, transparent, var(--color-bg));
+  background: linear-gradient(to right, transparent, var(--up-card-glass, var(--color-glass)));
   pointer-events: none;
 }
 .up-heatmap-body { display: flex; gap: 6px; width: fit-content; }
@@ -682,11 +775,14 @@
 
 /* ── Empty state ── */
 .up-empty {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  background: var(--up-card-glass, var(--color-glass));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-lg);
   padding: 48px 32px;
   text-align: center;
+  box-shadow: 0 16px 36px -18px color-mix(in oklch, var(--up-accent, transparent) var(--up-shadow-pct-sm, 32%), transparent);
 }
 
 .up-empty-icon {
@@ -955,9 +1051,17 @@
   .up-head-main { display: contents; }
   .up-head-top { display: contents; }
 
+  /* Era ".up-avatar"/".up-avatar-placeholder" a receber grid-area:avatar
+     diretamente, porque antes eram filhos diretos da grid de .up-head
+     (graças aos "display:contents" acima). Agora que ficam dentro de
+     .up-avatar-btn (para o overlay do ícone de câmara), é o botão que
+     tem de carregar o grid-area, senão a grid de .up-head não sabe onde
+     o pôr e todo o cabeçalho descola. */
+  .up-avatar-btn {
+    grid-area: avatar;
+  }
   .up-avatar,
   .up-avatar-placeholder {
-    grid-area: avatar;
     width: 88px;
     height: 88px;
     font-size: 32px;
@@ -986,7 +1090,9 @@
 
   .up-bio { grid-area: bio; }
 
-  .up-skills-section { margin-top: 32px; }
+  .up-heatmap,
+  .up-work,
+  .up-skills-section { margin-top: var(--up-section-gap-mobile, 44px); }
 
   .up-projects-grid,
   .up-skeleton-projects,
@@ -1041,12 +1147,12 @@
    link do LinkedIn e realce no hover dos cards. Botões preenchidos ficam
    neutros (var(--color-text) / var(--color-bg)). */
 .up-root .up-chip--link {
-  color: var(--up-accent);
-  border-color: color-mix(in srgb, var(--up-accent) 45%, var(--color-border));
+  color: var(--up-accent, var(--color-primary));
+  border-color: color-mix(in srgb, var(--up-accent, var(--color-primary)) 45%, var(--color-border));
 }
 .up-root .up-project-card:hover,
 .up-root .up-pf-row:hover {
-  border-color: var(--up-accent);
+  border-color: var(--up-accent, var(--color-border-hover));
 }
 
 /* ── Frase de topo: entre o nome e a meta. Mais forte que a bio por baixo
@@ -1064,23 +1170,29 @@
   margin-top: 8px;
 }
 
-/* ── Trabalho: dá-se-lhe o peso visual — mais espaço acima. ── */
+/* ── Trabalho: mesmo espaço de --up-section-gap que todas as outras
+   secções de topo (ver nota no início do ficheiro). ── */
 .up-work {
-  margin-top: 34px;
+  margin-top: var(--up-section-gap, 56px);
 }
 
-/* ── Banner ── */
+/* ── Banner ── Fundo transparente de propósito: o fade da imagem (abaixo)
+   revela a atmosfera da página (.bg-page.up-root) por baixo, não um
+   retângulo opaco, para a imagem acabar a esbater-se na página em vez de
+   cortar a direito contra o cartão de vidro logo a seguir. */
 .up-banner {
   width: 100%;
   height: clamp(130px, 24vw, 240px);
   overflow: hidden;
-  background: var(--color-bg-alt);
+  background: transparent;
 }
 .up-banner img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
 }
 
 /* ── Ficheiros da Biblioteca no perfil: cartão colorido por tipo quando
