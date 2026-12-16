@@ -3797,18 +3797,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     const turningOn = !ps.canvasMode
                     if (!turningOn) return { ...ps, canvasMode: false }
                     // Ao ligar pela primeira vez, as secções sem posição
-                    // ganham uma grelha vertical (replicando a ordem atual),
-                    // para nenhum projeto já customizado (preview_style
-                    // existente) ficar com conteúdo sobreposto ou invisível
-                    // ao ativar o canvas livre (16/12, decisão com o
-                    // Gustavo).
+                    // preenchem o canvas todo numa grelha a 2-3 colunas
+                    // (nunca uma única coluna vertical: isso deixava metade
+                    // do canvas vazio), para nenhum projeto já customizado
+                    // (preview_style existente) ficar com conteúdo
+                    // sobreposto, invisível ou encolhido a uma tira ao
+                    // ativar o canvas livre (16/12, decisão com o Gustavo).
                     const sectionItems = layoutDisplay.filter(item => item.kind === 'section')
                     const existingPos = ps.sectionPos || {}
-                    const n = Math.max(sectionItems.length, 1)
+                    const cols = sectionItems.length >= 6 ? 3 : sectionItems.length >= 2 ? 2 : 1
+                    const rows = Math.max(Math.ceil(sectionItems.length / cols), 1)
                     const nextSectionPos = { ...existingPos }
                     sectionItems.forEach((item, idx) => {
                       if (nextSectionPos[item.key]) return
-                      nextSectionPos[item.key] = { x: 8, y: Math.min(85, (idx / n) * 85) }
+                      const col = idx % cols
+                      const row = Math.floor(idx / cols)
+                      nextSectionPos[item.key] = {
+                        x: 4 + col * (88 / cols),
+                        y: rows > 1 ? Math.min(85, (row / rows) * 85) : 8,
+                      }
                     })
                     return { ...ps, canvasMode: true, sectionPos: nextSectionPos }
                   })}
@@ -4887,13 +4894,20 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 const hasPos = item.kind === 'block' ? !!blocksById[item.id]?.pos : !!previewStyle.sectionPos?.[item.key]
                 return !hasPos
               }).length || 1
+              const missingCols = missingTotal >= 6 ? 3 : missingTotal >= 2 ? 2 : 1
+              const missingRows = Math.max(Math.ceil(missingTotal / missingCols), 1)
               return canvasItems.map(item => {
                 const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key)
                 if (!node) return null
                 const savedPos = item.kind === 'block' ? blocksById[item.id]?.pos : previewStyle.sectionPos?.[item.key]
                 let pos = savedPos
                 if (!pos) {
-                  pos = { x: 8, y: Math.min(85, (missingIdx / missingTotal) * 85) }
+                  const col = missingIdx % missingCols
+                  const row = Math.floor(missingIdx / missingCols)
+                  pos = {
+                    x: 4 + col * (88 / missingCols),
+                    y: missingRows > 1 ? Math.min(85, (row / missingRows) * 85) : 8,
+                  }
                   missingIdx += 1
                 }
                 return (
