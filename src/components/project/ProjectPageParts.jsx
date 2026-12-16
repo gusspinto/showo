@@ -1338,6 +1338,13 @@ export const TITLE_FONT_OPTIONS = [
   { key: 'space',    label: 'Space',    css: '"Space Grotesk", sans-serif',              sample: 'Aw' },
   { key: 'fredoka',  label: 'Fredoka',  css: '"Fredoka One", cursive',                  sample: 'Aw' },
   { key: 'inter',    label: 'Inter',    css: 'Inter, sans-serif',                        sample: 'Aw' },
+  // Adicionadas 16/12 (pedido do Gustavo: mais fontes de exibição arrojadas,
+  // alavanca barata para cada projeto parecer diferente). Carregadas
+  // estaticamente em index.html, mesmo padrão das anteriores.
+  { key: 'bebas',    label: 'Bebas',    css: '"Bebas Neue", sans-serif',                sample: 'Aw' },
+  { key: 'archivo',  label: 'Archivo',  css: '"Archivo Black", sans-serif',             sample: 'Aw' },
+  { key: 'jetbrains',label: 'Mono',     css: '"JetBrains Mono", monospace',             sample: 'Aw' },
+  { key: 'cormorant',label: 'Cormorant',css: '"Cormorant Garamond", serif',             sample: 'Aw' },
 ]
 
 // Fonte livre do Google Fonts — nome sanitizado (só letras/números/espaço)
@@ -1386,6 +1393,17 @@ export const BG_OPTIONS = [
     previewGradient: 'linear-gradient(135deg, #f5f0e8 0%, #ece5d8 100%)' },
   { key: 'chalk',    label: 'Cinza',    bg: '#eff0f2', preview: '#eff0f2', isLight: true,
     previewGradient: 'linear-gradient(135deg, #eff0f2 0%, #e2e4e9 100%)' },
+  // Adicionados 16/12 (pedido do Gustavo: texturas/gradientes, não só cor
+  // sólida, para dar unicidade visual imediata sem exigir nada do
+  // utilizador). "aurora" anima a posição do gradiente via CSS (ver
+  // .pv-bg-aurora mais abaixo); "mesh" é um mesh gradient estático com
+  // vários radiais sobrepostos.
+  { key: 'aurora',   label: 'Aurora', animated: true,
+    bg: 'linear-gradient(120deg, #0a0520 0%, #1a0a3a 25%, #0a1f3a 50%, #0a2a2a 75%, #0a0520 100%)',
+    preview: '#1a0a3a', previewGradient: 'linear-gradient(135deg, #0a0520 0%, #1a0a3a 50%, #0a2a2a 100%)' },
+  { key: 'mesh',     label: 'Mesh',
+    bg: 'radial-gradient(at 15% 20%, rgba(120,60,220,0.35) 0, transparent 55%), radial-gradient(at 85% 15%, rgba(30,160,200,0.3) 0, transparent 55%), radial-gradient(at 50% 85%, rgba(220,70,120,0.25) 0, transparent 55%), #070912',
+    preview: '#2a1a40', previewGradient: 'linear-gradient(135deg, #3a1a5a 0%, #1a3a4a 50%, #4a1a30 100%)' },
 ]
 
 export function getVideoEmbedUrl(url) {
@@ -2052,6 +2070,13 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   const contentMaxWidth = (CONTENT_WIDTHS.find(w => w.key === (previewStyle.contentWidth || 'default')) || CONTENT_WIDTHS[1]).width
   const selectedBg        = BG_OPTIONS.find(b => b.key === (previewStyle.bg || 'default')) || BG_OPTIONS[0]
   const resolvedBg        = usingCustomBg ? customBg : (selectedBg.bg || 'var(--color-bg)')
+  const bgIsAnimated      = !usingCustomBg && !!selectedBg.animated
+  const bgNoiseOn         = !!previewStyle.bgNoise
+  // Densidade: controla só o espaço ENTRE secções (pv-story gap), não o
+  // padding interno de cada card — mudança de "sensação" barata e segura,
+  // sem mexer no resto do layout (16/12, pedido do Gustavo).
+  const DENSITY_GAP = { compact: 18, default: 32, spacious: 52 }
+  const storyGap = DENSITY_GAP[previewStyle.density] ?? DENSITY_GAP.default
   // Cor final do título, corrigida para ter contraste com o fundo do hero —
   // as paletas e o degradê usam tons escuros de propósito para os brilhos por
   // trás, mas como texto direto isso podia ficar ilegível (ex: "Carmim" sobre
@@ -2259,7 +2284,10 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   const showProofSidebar = (previewStyle.proofLayout === 'sidebar') && hasRoomForProofSidebar && !deviceMaxWidth
 
   return (
-    <div className="pv-outer" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', background: resolvedBg, '--pv-accent-1': hero.c1 || 'var(--color-primary)', '--pv-accent-2': hero.c2 || 'var(--color-primary)' }}>
+    <div
+      className={`pv-outer${bgIsAnimated ? ' pv-bg-aurora' : ''}${bgNoiseOn ? ' pv-bg-noise' : ''}`}
+      style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', background: resolvedBg, '--pv-accent-1': hero.c1 || 'var(--color-primary)', '--pv-accent-2': hero.c2 || 'var(--color-primary)' }}
+    >
 
       {/* ── Card style + preview theme scoped CSS ── */}
       <style>{`
@@ -2299,6 +2327,36 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           border-left-color: transparent !important;
           padding-left: 0 !important;
           padding-right: 0 !important;
+        }
+        /* Adicionadas 16/12 (pedido do Gustavo: mais formas de card, barato
+           de fazer porque só muda border-radius por cima do que já existe). */
+        [data-pv-cs="sharp"] .proj-card,
+        [data-pv-cs="sharp"] .pv-section-card {
+          border-radius: 0 !important;
+        }
+        [data-pv-cs="organic"] .proj-card,
+        [data-pv-cs="organic"] .pv-section-card {
+          border-radius: 28px !important;
+        }
+        /* Fundo animado (Aurora): desloca a posição do gradiente devagar,
+           dá sensação de movimento sem nenhum JS. */
+        .pv-bg-aurora {
+          background-size: 300% 300% !important;
+          animation: pv-aurora-shift 22s ease-in-out infinite;
+        }
+        @keyframes pv-aurora-shift {
+          0%   { background-position: 0% 50%; }
+          50%  { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        /* Grão (textura de ruído): camada fixa por cima do fundo, não
+           bloqueia cliques (pointer-events: none), independente de que
+           fundo esteja escolhido. */
+        .pv-bg-noise::before {
+          content: '';
+          position: fixed; inset: 0; z-index: 1; pointer-events: none;
+          opacity: 0.05; mix-blend-mode: overlay;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
         [data-pv-theme="dark"] {
           --c-bg:#060c18; --c-bg-alt:#111c32; --c-card:#152030; --c-card-hover:#1c2d44;
@@ -3299,6 +3357,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       ? customBg.toUpperCase()
                       : (BG_OPTIONS.find(b => b.key === (previewStyle.bg || 'default')) || BG_OPTIONS[0]).label}
                   </div>
+                  {/* Grão: textura leve por cima de qualquer fundo, independente
+                      da cor/gradiente escolhido (16/12, pedido do Gustavo). */}
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={bgNoiseOn}
+                      onChange={e => setPreviewStyle(ps => ({ ...ps, bgNoise: e.target.checked }))}
+                    />
+                    Grão sobre o fundo
+                  </label>
                 </div>
               </div>
 
@@ -3563,6 +3631,8 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     { key: 'elevated',        label: 'Elevado',   desc: 'Com sombra'     },
                     { key: 'outline-gradient',label: 'Gradiente', desc: 'Borda em cor'   },
                     { key: 'minimal',         label: 'Mínimo',    desc: 'Sem caixa'      },
+                    { key: 'sharp',           label: 'Reto',      desc: 'Cantos a 90°'   },
+                    { key: 'organic',         label: 'Orgânico',  desc: 'Cantos bem redondos' },
                   ].map(c => {
                     const isSel = (previewStyle.cardStyle || 'glass') === c.key
                     return (
@@ -3595,6 +3665,30 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)', transition: 'all 0.12s',
                         }}
                       >{w.label}</button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Group: Espaçamento entre secções — muda só o gap do pv-story,
+                  não o padding interno dos cards (16/12, pedido do Gustavo). */}
+              <div style={wsGroup}>
+                <div style={wsGroupLabel}>Espaçamento</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {[
+                    { key: 'compact',  label: 'Compacto'  },
+                    { key: 'default',  label: 'Normal'    },
+                    { key: 'spacious', label: 'Espaçoso'  },
+                  ].map(d => {
+                    const isSel = (previewStyle.density || 'default') === d.key
+                    return (
+                      <button key={d.key} onClick={() => setPreviewStyle(ps => ({ ...ps, density: d.key }))}
+                        style={{
+                          flex: 1, padding: '9px 4px', borderRadius: 9, cursor: 'pointer', textAlign: 'center',
+                          ...wsOptStyle(isSel),
+                          fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)', transition: 'all 0.12s',
+                        }}
+                      >{d.label}</button>
                     )
                   })}
                 </div>
@@ -4345,7 +4439,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         width: showProofSidebar ? '100%' : undefined,
         margin: showProofSidebar ? 0 : `${isDesktop ? 40 : bannerH + 16}px auto 0`,
         padding: showProofSidebar ? '0 0 80px' : `0 ${previewDevice === 'mobile' ? '16px' : '28px'} 80px`,
-        display: 'flex', flexDirection: 'column', gap: 32, fontFamily: selectedFont.css,
+        display: 'flex', flexDirection: 'column', gap: storyGap, fontFamily: selectedFont.css,
       }}
       // Clicar fora de qualquer secção/bloco (espaço vazio entre eles)
       // fecha a edição atual — cada item já trava a sua própria propagação.
