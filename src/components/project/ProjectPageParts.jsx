@@ -4875,13 +4875,28 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
               overflow: isOwner && previewEditing ? 'visible' : 'hidden',
             }}
           >
-            {canvasItems.map(item => {
-              const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key)
-              if (!node) return null
-              const pos = item.kind === 'block'
-                ? (blocksById[item.id]?.pos ?? { x: 8, y: 8 })
-                : (previewStyle.sectionPos?.[item.key] ?? { x: 8, y: 8 })
-              return (
+            {(() => {
+              // Itens sem posição guardada (ex.: canvas ligado antes desta
+              // versão existir, ou um bloco novo acabado de criar) não podem
+              // cair todos no mesmo {8,8}: ficavam literalmente empilhados
+              // uns por cima dos outros. Fallback replica a mesma grelha do
+              // toggle "Posição livre": cada item sem pos ganha o seu lugar
+              // na grelha pela ordem em que aparece, nunca um ponto fixo.
+              let missingIdx = 0
+              const missingTotal = canvasItems.filter(item => {
+                const hasPos = item.kind === 'block' ? !!blocksById[item.id]?.pos : !!previewStyle.sectionPos?.[item.key]
+                return !hasPos
+              }).length || 1
+              return canvasItems.map(item => {
+                const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key)
+                if (!node) return null
+                const savedPos = item.kind === 'block' ? blocksById[item.id]?.pos : previewStyle.sectionPos?.[item.key]
+                let pos = savedPos
+                if (!pos) {
+                  pos = { x: 8, y: Math.min(85, (missingIdx / missingTotal) * 85) }
+                  missingIdx += 1
+                }
+                return (
                 <div
                   key={itemKey(item)}
                   onPointerDown={isOwner && previewEditing ? (e => onCanvasPointerDown(e, { ...item, pos })) : undefined}
@@ -4895,8 +4910,9 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 >
                   {node}
                 </div>
-              )
-            })}
+                )
+              })
+            })()}
           </div>
         )
 
