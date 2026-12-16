@@ -4,7 +4,7 @@
 // ScoreRing, Section, etc.) ficam todos aqui; o ProjectPage principal
 // importa de volta só o que a função principal ainda usa.
 
-import { useEffect, useState, useRef, useMemo, memo, lazy, Suspense } from 'react'
+import { useEffect, useState, useRef, useMemo, useCallback, memo, lazy, Suspense } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabase'
 import { toWebP } from '../../lib/imageOptimize'
@@ -1420,20 +1420,24 @@ export function useDragBlocks(blocks, setBlocks) {
   return { onDragStart, onDragEnter, onDragEnd }
 }
 
-// ── Free-position drag for canvas mode — pointer-based, updates block.pos
-// (% of the canvas box) on move, commits to previewBlocks on release. ──
-export function useCanvasDrag(canvasRef, setPreviewBlocks) {
-  const draggingId = useRef(null)
+// ── Free-position drag for canvas mode: pointer-based, updates an item's
+// pos (% of the canvas box) on move, commits on release. Generalized (16/12)
+// to drag either a custom block or a native section: the caller passes
+// `onMove(item, pos)` instead of us writing directly to previewBlocks, so
+// the same hook drives both kinds without knowing where each one's pos is
+// actually stored (previewBlocks for blocks, layoutOrder for sections). ──
+export function useCanvasDrag(canvasRef, onMove) {
+  const draggingItem = useRef(null)
   const offset = useRef({ x: 0, y: 0 })
 
-  function onPointerDown(e, block) {
+  function onPointerDown(e, item) {
     const canvas = canvasRef.current
     if (!canvas) return
     e.preventDefault()
-    draggingId.current = block.id
+    draggingItem.current = item
     const rect = canvas.getBoundingClientRect()
-    const curX = (block.pos?.x ?? 8) / 100 * rect.width
-    const curY = (block.pos?.y ?? 8) / 100 * rect.height
+    const curX = (item.pos?.x ?? 8) / 100 * rect.width
+    const curY = (item.pos?.y ?? 8) / 100 * rect.height
     offset.current = { x: e.clientX - rect.left - curX, y: e.clientY - rect.top - curY }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
@@ -1442,17 +1446,17 @@ export function useCanvasDrag(canvasRef, setPreviewBlocks) {
 
   function onPointerMove(e) {
     const canvas = canvasRef.current
-    if (!canvas || draggingId.current === null) return
+    if (!canvas || !draggingItem.current) return
     const rect = canvas.getBoundingClientRect()
     let x = (e.clientX - rect.left - offset.current.x) / rect.width * 100
     let y = (e.clientY - rect.top - offset.current.y) / rect.height * 100
     x = Math.max(0, Math.min(92, x))
     y = Math.max(0, Math.min(92, y))
-    setPreviewBlocks(bs => bs.map(b => b.id === draggingId.current ? { ...b, pos: { x, y } } : b))
+    onMove(draggingItem.current, { x, y })
   }
 
   function onPointerUp() {
-    draggingId.current = null
+    draggingItem.current = null
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
     window.removeEventListener('pointercancel', onPointerUp)
@@ -1848,7 +1852,18 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   }
   const [mediaEditKey, setMediaEditKey] = useState(null)
   const canvasRef = useRef(null)
-  const { onPointerDown: onCanvasPointerDown } = useCanvasDrag(canvasRef, setPreviewBlocks)
+  // Posição de secção fica numa chave própria (previewStyle.sectionPos),
+  // separada do layoutOrder: assim não depende de materializar o
+  // defaultLayout nem da ordem, só precisa de saber "esta secção está em
+  // x,y" (16/12, canvas livre a cobrir secções, não só blocos).
+  const updateCanvasItemPos = useCallback((item, pos) => {
+    if (item.kind === 'block') {
+      setPreviewBlocks(bs => bs.map(b => b.id === item.id ? { ...b, pos } : b))
+    } else {
+      setPreviewStyle(ps => ({ ...ps, sectionPos: { ...(ps.sectionPos || {}), [item.key]: pos } }))
+    }
+  }, [setPreviewBlocks, setPreviewStyle])
+  const { onPointerDown: onCanvasPointerDown } = useCanvasDrag(canvasRef, updateCanvasItemPos)
 
   // Camouflage feedback FAB when workspace is active
   useEffect(() => {
@@ -3684,7 +3699,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   📐 Posição livre
                 </div>
                 <button
-                  onClick={() => setPreviewStyle(ps => ({ ...ps, canvasMode: !ps.canvasMode }))}
+                  onClick={() => setPreviewStyle(ps => {
+                    const turningOn = !ps.canvasMode
+                    if (!turningOn) return { ...ps, canvasMode: false }
+                    // Ao ligar pela primeira vez, as secções sem posição
+                    // ganham uma grelha vertical (replicando a ordem atual),
+                    // para nenhum projeto já customizado (preview_style
+                    // existente) ficar com conteúdo sobreposto ou invisível
+                    // ao ativar o canvas livre (16/12, decisão com o
+                    // Gustavo).
+                    const sectionItems = layoutDisplay.filter(item => item.kind === 'section')
+                    const existingPos = ps.sectionPos || {}
+                    const n = Math.max(sectionItems.length, 1)
+                    const nextSectionPos = { ...existingPos }
+                    sectionItems.forEach((item, idx) => {
+                      if (nextSectionPos[item.key]) return
+                      nextSectionPos[item.key] = { x: 8, y: Math.min(85, (idx / n) * 85) }
+                    })
+                    return { ...ps, canvasMode: true, sectionPos: nextSectionPos }
+                  })}
                   style={{
                     width: 38, height: 22, minWidth: 38, minHeight: 22, borderRadius: 99, flexShrink: 0,
                     background: previewStyle.canvasMode ? 'var(--color-primary)' : 'var(--color-border)',
@@ -3745,9 +3778,9 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 <p style={{ margin: '0 0 12px', fontSize: 11, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
                   Arrasta o ≡ para reordenar. Toca em <Eye size={10} style={{ verticalAlign: 'middle' }} /> para ocultar uma secção.
                 </p>
-                {previewStyle.canvasMode && previewBlocks.length > 0 && (
+                {previewStyle.canvasMode && (
                   <div style={{ margin: '0 0 10px', padding: '6px 10px', borderRadius: 8, background: 'rgba(255,180,0,0.1)', border: '1px solid rgba(255,180,0,0.25)', fontSize: 11, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-                    ⚠️ <strong>Posição livre</strong> está ativa — os blocos flutuam livremente e não seguem esta ordem.
+                    ⚠️ <strong>Posição livre</strong> está ativa: secções e blocos flutuam livremente e não seguem esta ordem. Arrasta-os diretamente no projeto.
                   </div>
                 )}
                 <div ref={layoutListRef} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -4670,11 +4703,17 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           ...orderedSections.map(key => ({ kind: 'section', key })),
           ...previewBlocks.map(b => ({ kind: 'block', id: b.id })),
         ]
-        const layout = (previewStyle.layoutOrder?.length ? previewStyle.layoutOrder : defaultLayout)
+        // Posição livre só existe em ecrã largo (16/12, decisão com o
+        // Gustavo): no mobile o canvas é ignorado e tudo volta ao fluxo
+        // normal, empilhado por layoutOrder, como antes de ligar o toggle.
+        const canvasActive = previewStyle.canvasMode && isDesktop
+        const existingItems = (previewStyle.layoutOrder?.length ? previewStyle.layoutOrder : defaultLayout)
           .filter(item => item.kind === 'block' ? !!blocksById[item.id] : !hiddenSections.has(item.key))
-          // In canvas mode, custom blocks are drawn freely-positioned above
-          // (see canvasMode block below) instead of inline in the flow.
-          .filter(item => !previewStyle.canvasMode || item.kind !== 'block')
+        // Em canvas mode (desktop), secções e blocos saem do fluxo normal e
+        // são desenhados livremente no canvas (ver bloco "canvas" abaixo);
+        // no fluxo normal (mobile, ou canvas desligado) layout tem tudo.
+        const layout = canvasActive ? [] : existingItems
+        const canvasItems = canvasActive ? existingItems : []
 
         // A "half" block pairs with whatever comes right after it (block or
         // section) into a side-by-side row — one toggle is enough to see it,
@@ -4726,30 +4765,44 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           )
         }
 
-        const canvas = previewStyle.canvasMode && previewBlocks.length > 0 && (
+        // 16/12: canvas passa a desenhar secções e blocos juntos (antes só
+        // cobria previewBlocks). Cada item carrega a sua própria pos: blocos
+        // em block.pos (como sempre), secções em previewStyle.sectionPos
+        // por chave, ver updateCanvasItemPos. minHeight cresce com o nº de
+        // itens (grelha inicial espalha-os ao longo de 85% da altura), para
+        // não empilhar tudo fora da área visível num projeto com muito
+        // conteúdo.
+        const canvas = canvasActive && canvasItems.length > 0 && (
           <div
             key="canvas" ref={canvasRef}
             style={{
-              position: 'relative', width: '100%', minHeight: 420,
+              position: 'relative', width: '100%', minHeight: Math.max(420, canvasItems.length * 110),
               background: 'var(--color-bg-alt)', border: '1.5px dashed var(--color-border)', borderRadius: 14,
               overflow: isOwner && previewEditing ? 'visible' : 'hidden',
             }}
           >
-            {previewBlocks.map(block => (
-              <div
-                key={block.id}
-                onPointerDown={isOwner && previewEditing ? (e => onCanvasPointerDown(e, block)) : undefined}
-                style={{
-                  position: 'absolute',
-                  left: `${block.pos?.x ?? 8}%`, top: `${block.pos?.y ?? 8}%`,
-                  width: 'min(360px, 80%)',
-                  cursor: isOwner && previewEditing ? 'grab' : 'default',
-                  touchAction: 'none',
-                }}
-              >
-                {renderOneBlock(block)}
-              </div>
-            ))}
+            {canvasItems.map(item => {
+              const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key)
+              if (!node) return null
+              const pos = item.kind === 'block'
+                ? (blocksById[item.id]?.pos ?? { x: 8, y: 8 })
+                : (previewStyle.sectionPos?.[item.key] ?? { x: 8, y: 8 })
+              return (
+                <div
+                  key={itemKey(item)}
+                  onPointerDown={isOwner && previewEditing ? (e => onCanvasPointerDown(e, { ...item, pos })) : undefined}
+                  style={{
+                    position: 'absolute',
+                    left: `${pos.x}%`, top: `${pos.y}%`,
+                    width: 'min(360px, 80%)',
+                    cursor: isOwner && previewEditing ? 'grab' : 'default',
+                    touchAction: 'none',
+                  }}
+                >
+                  {node}
+                </div>
+              )
+            })}
           </div>
         )
 
