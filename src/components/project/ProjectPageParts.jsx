@@ -1940,6 +1940,10 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   // page opts into 760 explicitly. Kept reactive so the panel switches sidebar ↔
   // bottom-sheet on resize/rotate. (See lib/useIsMobile.)
   const isDesktop = !useIsMobile(759)
+  // Posição livre só existe em ecrã largo (16/12, decisão com o Gustavo):
+  // no mobile o canvas é ignorado e tudo volta ao fluxo normal, empilhado
+  // por layoutOrder, como antes de ligar o toggle.
+  const canvasActive = previewStyle.canvasMode && isDesktop
   // Sidebar de provas (GitHub + Ficheiros) — larga o suficiente para não
   // espremer a coluna principal (860px) contra ela; abaixo disto o conteúdo
   // volta a empilhar-se, como sempre foi.
@@ -4433,19 +4437,24 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
       )}
 
       {/* ── Story sections ── */}
+      {/* Com canvas livre ativo (desktop), a área de posição livre ocupa a
+          página toda de ponta a ponta (sem a coluna estreita centrada nem
+          os paddings laterais), para dar espaço real a largar conteúdo em
+          qualquer ponto, não só dentro de uma faixa central (17/12, pedido
+          do Gustavo: "free space" de verdade, não uma caixa). */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: showProofSidebar ? 'minmax(0,1fr) 300px' : '1fr',
+        gridTemplateColumns: (showProofSidebar && !canvasActive) ? 'minmax(0,1fr) 300px' : '1fr',
         gap: 28, alignItems: 'start',
-        maxWidth: showProofSidebar ? 1180 : undefined,
-        margin: showProofSidebar ? `${isDesktop ? 40 : bannerH + 16}px auto 0` : undefined,
-        padding: showProofSidebar ? `0 ${previewDevice === 'mobile' ? '16px' : '28px'}` : undefined,
+        maxWidth: canvasActive ? undefined : (showProofSidebar ? 1180 : undefined),
+        margin: canvasActive ? undefined : (showProofSidebar ? `${isDesktop ? 40 : bannerH + 16}px auto 0` : undefined),
+        padding: canvasActive ? 0 : (showProofSidebar ? `0 ${previewDevice === 'mobile' ? '16px' : '28px'}` : undefined),
       }}>
       <div className="pv-story" style={{
-        maxWidth: showProofSidebar ? contentMaxWidth : (deviceMaxWidth ? Math.min(contentMaxWidth, deviceMaxWidth) : contentMaxWidth),
-        width: showProofSidebar ? '100%' : undefined,
-        margin: showProofSidebar ? 0 : `${isDesktop ? 40 : bannerH + 16}px auto 0`,
-        padding: showProofSidebar ? '0 0 80px' : `0 ${previewDevice === 'mobile' ? '16px' : '28px'} 80px`,
+        maxWidth: canvasActive ? undefined : (showProofSidebar ? contentMaxWidth : (deviceMaxWidth ? Math.min(contentMaxWidth, deviceMaxWidth) : contentMaxWidth)),
+        width: canvasActive ? '100%' : (showProofSidebar ? '100%' : undefined),
+        margin: canvasActive ? `${isDesktop ? 40 : bannerH + 16}px 0 0` : (showProofSidebar ? 0 : `${isDesktop ? 40 : bannerH + 16}px auto 0`),
+        padding: canvasActive ? '0 0 80px' : (showProofSidebar ? '0 0 80px' : `0 ${previewDevice === 'mobile' ? '16px' : '28px'} 80px`),
         display: 'flex', flexDirection: 'column', gap: storyGap, fontFamily: selectedFont.css,
       }}
       // Clicar fora de qualquer secção/bloco (espaço vazio entre eles)
@@ -4804,10 +4813,6 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           ...orderedSections.map(key => ({ kind: 'section', key })),
           ...previewBlocks.map(b => ({ kind: 'block', id: b.id })),
         ]
-        // Posição livre só existe em ecrã largo (16/12, decisão com o
-        // Gustavo): no mobile o canvas é ignorado e tudo volta ao fluxo
-        // normal, empilhado por layoutOrder, como antes de ligar o toggle.
-        const canvasActive = previewStyle.canvasMode && isDesktop
         const existingItems = (previewStyle.layoutOrder?.length ? previewStyle.layoutOrder : defaultLayout)
           .filter(item => item.kind === 'block' ? !!blocksById[item.id] : !hiddenSections.has(item.key))
         // Em canvas mode (desktop), secções e blocos saem do fluxo normal e
@@ -4877,8 +4882,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           <div
             key="canvas" ref={canvasRef}
             style={{
-              position: 'relative', width: '100%', minHeight: Math.max(420, canvasItems.length * 110),
-              background: 'var(--color-bg-alt)', border: '1.5px dashed var(--color-border)', borderRadius: 14,
+              position: 'relative', width: '100%',
+              minHeight: Math.max(isOwner && previewEditing ? window.innerHeight * 0.7 : 0, canvasItems.length * 130),
+              // Sem caixa: o canvas É a página, não uma área identificável
+              // dentro dela (17/12, pedido do Gustavo: "free space" de
+              // verdade, nunca um bloco com fundo/borda próprios). A linha
+              // tracejada só aparece para o dono em edição, como guia, e
+              // nunca é visível a visitantes nem fora do modo de edição.
+              background: 'transparent',
+              border: isOwner && previewEditing ? '1.5px dashed var(--color-border)' : 'none',
+              borderRadius: isOwner && previewEditing ? 14 : 0,
               overflow: isOwner && previewEditing ? 'visible' : 'hidden',
             }}
           >
