@@ -38,6 +38,8 @@ import { TargetIcon as Target } from '@solar-icons/react/bold/target'
 import { SettingsMinimalisticIcon as Wrench } from '@solar-icons/react/bold/settings-minimalistic'
 import { LightningIcon as Zap } from '@solar-icons/react/bold/lightning'
 import { GraphNewUpIcon as TrendingUp } from '@solar-icons/react/bold/graph-new-up'
+import { GraphDownNewIcon as TrendingDown } from '@solar-icons/react/bold/graph-down-new'
+import { ListIcon as ListBullets } from '@solar-icons/react/bold/list'
 import { CaseIcon as Briefcase } from '@solar-icons/react/bold/case'
 import { UsersGroupRoundedIcon as Users } from '@solar-icons/react/bold/users-group-rounded'
 import { RocketIcon as Rocket } from '@solar-icons/react/bold/rocket'
@@ -1300,12 +1302,13 @@ export function newBlock(type, posIndex = 0) {
     type, content: '', imageUrl: '', imageUrl2: '', imageUrl3: '',
     label: '', url: '', color: '', align: 'left', width: 'full',
     videoUrl: '',
-    stat1Value: '', stat1Label: '',
-    stat2Value: '', stat2Label: '',
-    stat3Value: '', stat3Label: '',
-    dividerStyle: 'solid',
+    stat1Value: '', stat1Label: '', stat1Diff: '',
+    stat2Value: '', stat2Label: '', stat2Diff: '',
+    stat3Value: '', stat3Label: '', stat3Diff: '',
+    diff: '', diffPeriod: '', // metric: diferença (+18%) + período de comparação (ex: "vs. mês anterior")
+    icon: '', // callout: aviso/ideia/sucesso/seta (ver CALLOUT_ICONS)
     cardTitle: '',
-    cardRows: [{ label: '', value: '' }, { label: '', value: '' }],
+    cardRows: [{ label: '', value: '', type: 'text' }, { label: '', value: '', type: 'text' }],
     // Position in the freeform canvas (% of canvas width/height) — staggered
     // so newly-added blocks don't all stack on top of each other at 0,0.
     pos: { x: 8 + (posIndex % 4) * 6, y: 8 + (posIndex % 5) * 10 },
@@ -1320,6 +1323,30 @@ export const BLOCK_ACCENT_COLORS = [
   { label: 'Rosa',    value: '#ec4899' },
   { label: 'Cinza',   value: '#6b7280' },
 ]
+
+// Ícone do bloco Destaque (callout), pedido do Gustavo (17/12) para dar
+// significado real à caixa (aviso/ideia/sucesso), não só decoração.
+export const CALLOUT_ICONS = [
+  { key: 'warning', label: 'Aviso',   Icon: AlertTriangle },
+  { key: 'idea',    label: 'Ideia',   Icon: Lightbulb },
+  { key: 'success', label: 'Sucesso', Icon: CheckCircle },
+  { key: 'arrow',   label: 'Nota',    Icon: ArrowRight },
+]
+
+// Selo de diferença percentual para Métrica/Estatísticas (pedido do
+// Gustavo, 17/12), a pessoa escreve o texto livre (ex: "+18%", "-3",
+// "novo"), a seta e a cor saem só do sinal (+ ou -), sem cálculo nenhum.
+export function renderDiffBadge(diff) {
+  if (!diff) return null
+  const isNeg = diff.trim().startsWith('-')
+  const color = isNeg ? 'var(--color-error)' : 'var(--color-success)'
+  const Icon = isNeg ? TrendingDown : TrendingUp
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, fontWeight: 700, color, background: `${color}18`, borderRadius: 99, padding: '3px 8px' }}>
+      <Icon size={11} /> {diff}
+    </span>
+  )
+}
 
 // ── Preview style options ──────────────────────────────────────────────────────
 export const FONT_OPTIONS = [
@@ -3915,7 +3942,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   const BtIcon = bt.Icon
                   const isDragTarget = dragOverSectionIdx === idx
                   const accentColor = block.color || 'var(--color-primary)'
-                  const hasText = ['heading','note','quote','callout','metric','stats'].includes(block.type)
+                  const hasText = ['heading','note','quote','callout','metric','stats','card'].includes(block.type)
                   return (
                     <div key={block.id} data-layout-idx={idx}
                       style={{
@@ -3956,10 +3983,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       {/* Block content inputs */}
                       {block.type === 'heading' && <input value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Título da secção..." style={wsInputNew} />}
                       {block.type === 'note' && <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="A tua mensagem para quem visita..." rows={2} style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }} />}
-                      {block.type === 'quote' && <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Frase ou citação marcante..." rows={2} style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }} />}
+                      {block.type === 'quote' && (<>
+                        <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Frase ou citação marcante..." rows={2} style={{ ...wsInputNew, marginBottom: 5, resize: 'vertical', lineHeight: 1.5 }} />
+                        <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Autor / fonte (opcional, ex: Maria Silva)" style={wsInputNew} />
+                      </>)}
                       {block.type === 'callout' && (<>
                         <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Título (opcional)" style={{ ...wsInputNew, marginBottom: 5 }} />
-                        <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Conteúdo do destaque..." rows={2} style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }} />
+                        <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Conteúdo do destaque..." rows={2} style={{ ...wsInputNew, marginBottom: 5, resize: 'vertical', lineHeight: 1.5 }} />
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          {CALLOUT_ICONS.map(ci => (
+                            <button key={ci.key} title={ci.label} onClick={() => upd(block.id, 'icon', block.icon === ci.key ? '' : ci.key)}
+                              style={{
+                                width: 30, height: 30, borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                background: block.icon === ci.key ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                border: `1px solid ${block.icon === ci.key ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                color: block.icon === ci.key ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                              }}
+                            ><ci.Icon size={14} /></button>
+                          ))}
+                        </div>
                       </>)}
                       {block.type === 'link' && (<>
                         <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Texto (ex: Ver demo)" style={{ ...wsInputNew, marginBottom: 5 }} />
@@ -3982,7 +4024,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       </>)}
                       {block.type === 'metric' && (<>
                         <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Valor (ex: 2.500)" style={{ ...wsInputNew, marginBottom: 5, fontWeight: 800 }} />
-                        <input value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Descrição" style={wsInputNew} />
+                        <input value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Descrição" style={{ ...wsInputNew, marginBottom: 5 }} />
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <input value={block.diff || ''} onChange={e => upd(block.id, 'diff', e.target.value)} placeholder="Diferença (ex: +18%)" style={{ ...wsInputNew, flex: '0 0 46%' }} />
+                          <input value={block.diffPeriod || ''} onChange={e => upd(block.id, 'diffPeriod', e.target.value)} placeholder="vs. mês anterior" style={{ ...wsInputNew, flex: 1 }} />
+                        </div>
                       </>)}
                       {block.type === 'image' && (<>
                         <div style={{ display: 'flex', gap: 5, marginBottom: 5 }}>
@@ -4001,11 +4047,14 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       </>)}
                       {block.type === 'video' && <input value={block.videoUrl || ''} onChange={e => upd(block.id, 'videoUrl', e.target.value)} placeholder="URL do YouTube ou Vimeo..." style={wsInputNew} />}
                       {block.type === 'stats' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           {[1,2,3].map(n => (
-                            <div key={n} style={{ display: 'flex', gap: 4 }}>
-                              <input value={block[`stat${n}Value`] || ''} onChange={e => upd(block.id, `stat${n}Value`, e.target.value)} placeholder={`Valor ${n}`} style={{ ...wsInputNew, flex: '0 0 40%', fontWeight: 800 }} />
-                              <input value={block[`stat${n}Label`] || ''} onChange={e => upd(block.id, `stat${n}Label`, e.target.value)} placeholder={`Desc. ${n}`} style={{ ...wsInputNew, flex: 1 }} />
+                            <div key={n} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <input value={block[`stat${n}Value`] || ''} onChange={e => upd(block.id, `stat${n}Value`, e.target.value)} placeholder={`Valor ${n}`} style={{ ...wsInputNew, flex: '0 0 40%', fontWeight: 800 }} />
+                                <input value={block[`stat${n}Label`] || ''} onChange={e => upd(block.id, `stat${n}Label`, e.target.value)} placeholder={`Desc. ${n}`} style={{ ...wsInputNew, flex: 1 }} />
+                              </div>
+                              <input value={block[`stat${n}Diff`] || ''} onChange={e => upd(block.id, `stat${n}Diff`, e.target.value)} placeholder={`Diferença ${n} (ex: +12%, opcional)`} style={{ ...wsInputNew, fontSize: 11 }} />
                             </div>
                           ))}
                         </div>
@@ -4015,35 +4064,63 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                         <input value={block.url || ''} onChange={e => upd(block.id, 'url', e.target.value)} placeholder="URL de destino (https://...)" style={wsInputNew} />
                       </>)}
                       {block.type === 'card' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <input value={block.cardTitle || ''} onChange={e => upd(block.id, 'cardTitle', e.target.value)} placeholder="Título do card (opcional)" style={{ ...wsInputNew, fontWeight: 700 }} />
-                          {(block.cardRows || []).map((row, i) => (
-                            <div key={i} style={{ display: 'flex', gap: 4 }}>
-                              <input
-                                value={row.label}
-                                onChange={e => {
-                                  const rows = [...block.cardRows]; rows[i] = { ...rows[i], label: e.target.value }
-                                  upd(block.id, 'cardRows', rows)
-                                }}
-                                placeholder="Ex: Idade" style={{ ...wsInputNew, flex: '0 0 42%' }}
-                              />
-                              <input
-                                value={row.value}
-                                onChange={e => {
-                                  const rows = [...block.cardRows]; rows[i] = { ...rows[i], value: e.target.value }
-                                  upd(block.id, 'cardRows', rows)
-                                }}
-                                placeholder="Ex: 17 anos" style={{ ...wsInputNew, flex: 1 }}
-                              />
-                              <button
-                                onClick={() => upd(block.id, 'cardRows', block.cardRows.filter((_, ri) => ri !== i))}
-                                className="icon-btn-ghost"
-                              ><X size={13} /></button>
+                          {(block.cardRows || []).map((row, i) => {
+                            const rowType = row.type === 'list' ? 'list' : 'text'
+                            return (
+                            <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '6px', background: 'var(--color-bg)', borderRadius: 8, border: '1px solid var(--color-border)' }}>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <input
+                                  value={row.label}
+                                  onChange={e => {
+                                    const rows = [...block.cardRows]; rows[i] = { ...rows[i], label: e.target.value }
+                                    upd(block.id, 'cardRows', rows)
+                                  }}
+                                  placeholder={rowType === 'list' ? 'Ex: Responsabilidades' : 'Ex: Idade'} style={{ ...wsInputNew, flex: 1 }}
+                                />
+                                {[{ val: 'text', Icon: Type, title: 'Texto' }, { val: 'list', Icon: ListBullets, title: 'Lista' }].map(t => (
+                                  <button key={t.val} title={t.title}
+                                    onClick={() => { const rows = [...block.cardRows]; rows[i] = { ...rows[i], type: t.val }; upd(block.id, 'cardRows', rows) }}
+                                    style={{
+                                      width: 28, height: 28, flexShrink: 0, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                      background: rowType === t.val ? 'var(--color-primary-subtle)' : 'transparent',
+                                      border: `1px solid ${rowType === t.val ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                      color: rowType === t.val ? 'var(--color-primary)' : 'var(--color-text-tertiary)',
+                                    }}
+                                  ><t.Icon size={12} /></button>
+                                ))}
+                                <button
+                                  onClick={() => upd(block.id, 'cardRows', block.cardRows.filter((_, ri) => ri !== i))}
+                                  className="icon-btn-ghost"
+                                ><X size={13} /></button>
+                              </div>
+                              {rowType === 'list' ? (
+                                <textarea
+                                  value={row.value}
+                                  onChange={e => {
+                                    const rows = [...block.cardRows]; rows[i] = { ...rows[i], value: e.target.value }
+                                    upd(block.id, 'cardRows', rows)
+                                  }}
+                                  placeholder={'Uma linha por ponto, ex:\nFazer X\nFazer Y'} rows={3}
+                                  style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }}
+                                />
+                              ) : (
+                                <textarea
+                                  value={row.value}
+                                  onChange={e => {
+                                    const rows = [...block.cardRows]; rows[i] = { ...rows[i], value: e.target.value }
+                                    upd(block.id, 'cardRows', rows)
+                                  }}
+                                  placeholder="Ex: 17 anos" rows={1}
+                                  style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }}
+                                />
+                              )}
                             </div>
-                          ))}
+                          )})}
                           {(block.cardRows || []).length < 6 && (
                             <button
-                              onClick={() => upd(block.id, 'cardRows', [...(block.cardRows || []), { label: '', value: '' }])}
+                              onClick={() => upd(block.id, 'cardRows', [...(block.cardRows || []), { label: '', value: '', type: 'text' }])}
                               style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 600, color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 0', fontFamily: 'inherit' }}
                             >+ Adicionar linha</button>
                           )}
@@ -4529,13 +4606,14 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
               <p style={{ margin: 0, fontSize: 'clamp(16px,2.2vw,22px)', color: 'var(--color-text)', fontStyle: 'italic', lineHeight: 1.7, fontWeight: 500 }}>
                 "{block.content}"
               </p>
+              {block.label && <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: 600 }}>{block.label}</p>}
             </div>
           )
 
           if (block.type === 'callout' && block.content) return (
             <div key={block.id} style={{ background: `${accent}0d`, border: `1px solid ${accent}33`, borderRadius: 12, padding: '20px 24px', display: 'flex', alignItems: 'flex-start', gap: 14 }}>
               <div style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0, background: `${accent}22`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Sparkles size={17} color={accent} />
+                {(() => { const CIcon = CALLOUT_ICONS.find(ci => ci.key === block.icon)?.Icon || Sparkles; return <CIcon size={17} color={accent} /> })()}
               </div>
               <div style={{ flex: 1, textAlign: align }}>
                 {block.label && <div style={{ fontSize: 12, fontWeight: 800, color: accent, marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{block.label}</div>}
@@ -4592,8 +4670,12 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
 
           if (block.type === 'metric' && block.label) return (
             <div key={block.id} style={{ background: 'var(--color-surface)', border: `1px solid ${accent}33`, borderRadius: 12, padding: '24px 28px', textAlign: align }}>
-              <div style={{ fontSize: 'clamp(36px,5vw,56px)', fontWeight: 900, color: accent, letterSpacing: '-2px', lineHeight: 1, marginBottom: 8 }}>{block.label}</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: 'clamp(36px,5vw,56px)', fontWeight: 900, color: accent, letterSpacing: '-2px', lineHeight: 1, marginBottom: 8 }}>{block.label}</div>
+                {renderDiffBadge(block.diff)}
+              </div>
               {block.content && <div style={{ fontSize: 15, color: 'var(--color-text-secondary)', fontWeight: 500 }}>{block.content}</div>}
+              {block.diffPeriod && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>{block.diffPeriod}</div>}
             </div>
           )
 
@@ -4635,9 +4717,9 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
 
           if (block.type === 'stats') {
             const stats = [
-              { value: block.stat1Value, label: block.stat1Label },
-              { value: block.stat2Value, label: block.stat2Label },
-              { value: block.stat3Value, label: block.stat3Label },
+              { value: block.stat1Value, label: block.stat1Label, diff: block.stat1Diff },
+              { value: block.stat2Value, label: block.stat2Label, diff: block.stat2Diff },
+              { value: block.stat3Value, label: block.stat3Label, diff: block.stat3Diff },
             ].filter(s => s.value)
             if (!stats.length) return null
             return (
@@ -4649,7 +4731,8 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     borderTop: `3px solid ${accent}`,
                   }}>
                     <div style={{ fontSize: 'clamp(28px,4.5vw,44px)', fontWeight: 900, color: accent, letterSpacing: '-1.5px', lineHeight: 1, marginBottom: 8 }}>{s.value}</div>
-                    {s.label && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: 500, lineHeight: 1.4 }}>{s.label}</div>}
+                    {s.label && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: 500, lineHeight: 1.4, marginBottom: s.diff ? 8 : 0 }}>{s.label}</div>}
+                    {s.diff && <div style={{ display: 'flex', justifyContent: 'center' }}>{renderDiffBadge(s.diff)}</div>}
                   </div>
                 ))}
               </div>
@@ -4682,16 +4765,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
             const rows = (block.cardRows || []).filter(r => r.label || r.value)
             if (!block.cardTitle && rows.length === 0) return null
             return (
-              <div key={block.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderLeft: `4px solid ${accent}`, borderRadius: '0 12px 12px 0', padding: '22px 26px' }}>
+              <div key={block.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderLeft: `4px solid ${accent}`, borderRadius: '0 12px 12px 0', padding: '22px 26px', textAlign: align }}>
                 {block.cardTitle && (
                   <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-text)', marginBottom: rows.length ? 14 : 0 }}>{block.cardTitle}</div>
                 )}
                 {rows.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {rows.map((r, i) => (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {rows.map((r, i) => r.type === 'list' ? (
+                      <div key={i}>
+                        {r.label && <div style={{ color: 'var(--color-text-secondary)', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{r.label}</div>}
+                        <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          {(r.value || '').split('\n').map(s => s.trim()).filter(Boolean).map((item, ii) => (
+                            <li key={ii} style={{ color: 'var(--color-text)', fontSize: 14, lineHeight: 1.5 }}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
                       <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
                         <span style={{ color: 'var(--color-text-secondary)' }}>{r.label}</span>
-                        <span style={{ color: 'var(--color-text)', fontWeight: 600, textAlign: 'right' }}>{r.value}</span>
+                        <span style={{ color: 'var(--color-text)', fontWeight: 600, textAlign: 'right', whiteSpace: 'pre-wrap' }}>{r.value}</span>
                       </div>
                     ))}
                   </div>
