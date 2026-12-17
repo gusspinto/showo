@@ -1882,6 +1882,19 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
     }
   }, [setPreviewBlocks, setPreviewStyle])
   const { onPointerDown: onCanvasPointerDown } = useCanvasDrag(canvasRef, updateCanvasItemPos)
+  // Localizar um card no canvas livre: pode estar empilhado por cima de
+  // outro (dois itens sem posição caem perto um do outro), por isso um
+  // botão "ir lá" na lista é a única forma fiável de o encontrar, em vez
+  // de caçar visualmente (17/12, pedido do Gustavo). Usa o data-canvas-key
+  // já escrito em cada item do canvas para o achar sem recalcular posições.
+  const [highlightCanvasKey, setHighlightCanvasKey] = useState(null)
+  const locateCanvasItem = useCallback((key) => {
+    const el = document.querySelector(`[data-canvas-key="${CSS.escape(key)}"]`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setHighlightCanvasKey(key)
+    setTimeout(() => setHighlightCanvasKey(k => (k === key ? null : k)), 1800)
+  }, [])
 
   // Camouflage feedback FAB when workspace is active
   useEffect(() => {
@@ -2131,7 +2144,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   // mesma lógica que já existia nos botões da aba "Blocos" — isto é só uma
   // segunda forma de lá chegar, não uma segunda fonte de verdade.
   const [selectedItem, setSelectedItem] = useState(null)
-  const itemKey = (item) => item.kind === 'block' ? `block:${item.id}` : `section:${item.key}`
+  const itemKey = (item) => item.kind === 'block' ? `block:${item.id}` : `${item.kind}:${item.key}`
   const defaultLayoutOrder = [
     ...orderedSections.map(key => ({ kind: 'section', key })),
     ...previewBlocks.map(b => ({ kind: 'block', id: b.id })),
@@ -2362,6 +2375,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           opacity: 0.05; mix-blend-mode: overlay;
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
+        /* Cards de prova (API, Ficheiros) só sabem se têm conteúdo depois
+           do próprio fetch (17/12); em canvas mode entram sempre como item
+           arrastável, e desaparecem sozinhos (sem reservar espaço/handle)
+           quando o componente interno decide não ter nada a mostrar. */
+        .pv-proof-wrap:empty { display: none; }
         [data-pv-theme="dark"] {
           --c-bg:#060c18; --c-bg-alt:#111c32; --c-card:#152030; --c-card-hover:#1c2d44;
           --c-border:#1e3050; --c-border-bright:#2a4275; --c-muted:#7d93b0;
@@ -3918,6 +3936,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           <BtIcon size={10} color={accentColor} />
                         </div>
                         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text)', flex: 1 }}>{bt.label}</span>
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => locateCanvasItem(itemKey(item))} title="Localizar no canvas"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Target size={12} /></button>
+                        )}
                         <button onClick={() => {
                             setPreviewBlocks(bs => bs.filter(b => b.id !== block.id))
                             setPreviewStyle(ps => ps.layoutOrder?.length
@@ -4147,6 +4170,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           {s.label}
                         </span>
                         {!hasContent && <span style={{ fontSize: 9, color: 'var(--color-text-secondary)', fontWeight: 600, background: 'var(--color-bg-alt)', border: '1px solid var(--color-border)', borderRadius: 4, padding: '1px 5px' }}>vazio</span>}
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => locateCanvasItem(itemKey({ kind: 'section', key }))} title="Localizar no canvas"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Target size={12} /></button>
+                        )}
                         <button
                           onClick={() => {
                             const newHidden = new Set(hidden)
@@ -4465,11 +4493,13 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         {/* Prova de trabalho do GitHub e Ficheiros — sem sidebar (mobile,
             ou projeto só com uma delas), ficam aqui no topo como sempre;
             com sidebar (desktop, as duas ativas), mudam-se para lá, para
-            não empilhar tudo numa coluna só. */}
-        <LiveProof project={project} isOwner={false} />
-        {!showProofSidebar && <GithubProof project={project} />}
-        <ApiProof project={project} />
-        {!showProofSidebar && <ProjectAttachments project={project} />}
+            não empilhar tudo numa coluna só. Com o canvas livre ligado,
+            estes 4 cards passam a ser itens do canvas (renderOneProof),
+            nunca os dois ao mesmo tempo. */}
+        {!canvasActive && <LiveProof project={project} isOwner={false} />}
+        {!canvasActive && !showProofSidebar && <GithubProof project={project} />}
+        {!canvasActive && <ApiProof project={project} />}
+        {!canvasActive && !showProofSidebar && <ProjectAttachments project={project} />}
 
         {/* Custom blocks — workspace blocks shown first */}
         {(() => {
@@ -4687,6 +4717,19 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           return null
         }
 
+        // Cards de prova (link ativo, GitHub, API, ficheiros): existiam fora
+        // do sistema de posição, sempre fixos, mesmo com o canvas ligado.
+        // Envolvidos num wrapper que desaparece sozinho via CSS quando o
+        // componente interno decide não ter nada a mostrar (API/Ficheiros
+        // só sabem isso depois do próprio fetch, nunca de antemão).
+        function renderOneProof(key) {
+          if (key === 'liveproof') return <div className="pv-proof-wrap"><LiveProof project={project} isOwner={false} /></div>
+          if (key === 'github') return <div className="pv-proof-wrap"><GithubProof project={project} /></div>
+          if (key === 'api') return <div className="pv-proof-wrap"><ApiProof project={project} /></div>
+          if (key === 'attachments') return <div className="pv-proof-wrap"><ProjectAttachments project={project} /></div>
+          return null
+        }
+
         function renderOneSection(key) {
           const sJustify = sectionAlign === 'center' ? 'center' : sectionAlign === 'right' ? 'flex-end' : 'flex-start'
 
@@ -4818,8 +4861,26 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         // Em canvas mode (desktop), secções e blocos saem do fluxo normal e
         // são desenhados livremente no canvas (ver bloco "canvas" abaixo);
         // no fluxo normal (mobile, ou canvas desligado) layout tem tudo.
+        // Cards de "prova" (link ativo, GitHub, API, ficheiros) viviam fora
+        // do sistema de posição, sempre fixos no topo, mesmo com o canvas
+        // ligado: por isso nunca davam para arrastar (17/12, reportado pelo
+        // Gustavo). LiveProof/GithubProof dão para saber de antemão se têm
+        // conteúdo (campos já carregados no `project`); API/Ficheiros só
+        // sabem depois de um fetch próprio, por isso entram sempre como
+        // item e escondem-se sozinhos via CSS (.pv-proof-wrap:empty) se
+        // acabarem vazios, em vez de reservar um lugar na grelha para nada.
+        const proofItems = canvasActive ? [
+          { kind: 'proof', key: 'liveproof' },
+          { kind: 'proof', key: 'github' },
+          { kind: 'proof', key: 'api' },
+          { kind: 'proof', key: 'attachments' },
+        ].filter(item => {
+          if (item.key === 'liveproof') return !!project?.portfolio_url
+          if (item.key === 'github') return !!project?.github_stats?.commits && !project?.preview_style?.githubHidden
+          return true
+        }) : []
         const layout = canvasActive ? [] : existingItems
-        const canvasItems = canvasActive ? existingItems : []
+        const canvasItems = canvasActive ? [...existingItems, ...proofItems] : []
 
         // A "half" block pairs with whatever comes right after it (block or
         // section) into a side-by-side row — one toggle is enough to see it,
@@ -4910,7 +4971,9 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
               const missingCols = missingTotal >= 6 ? 3 : missingTotal >= 2 ? 2 : 1
               const missingRows = Math.max(Math.ceil(missingTotal / missingCols), 1)
               return canvasItems.map(item => {
-                const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key)
+                const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id])
+                  : item.kind === 'proof' ? renderOneProof(item.key)
+                  : renderOneSection(item.key)
                 if (!node) return null
                 const savedPos = item.kind === 'block' ? blocksById[item.id]?.pos : previewStyle.sectionPos?.[item.key]
                 let pos = savedPos
@@ -4923,9 +4986,12 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   }
                   missingIdx += 1
                 }
+                const thisKey = itemKey(item)
+                const isHighlighted = highlightCanvasKey === thisKey
                 return (
                 <div
-                  key={itemKey(item)}
+                  key={thisKey}
+                  data-canvas-key={thisKey}
                   onPointerDown={isOwner && previewEditing ? (e => onCanvasPointerDown(e, { ...item, pos })) : undefined}
                   style={{
                     position: 'absolute',
@@ -4933,6 +4999,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     width: 'min(360px, 80%)',
                     cursor: isOwner && previewEditing ? 'grab' : 'default',
                     touchAction: 'none',
+                    borderRadius: 14,
+                    outline: isHighlighted ? '3px solid var(--color-primary)' : 'none',
+                    outlineOffset: 4,
+                    boxShadow: isHighlighted ? '0 0 0 8px color-mix(in srgb, var(--color-primary) 18%, transparent)' : 'none',
+                    transition: 'outline 0.2s, box-shadow 0.2s',
                   }}
                 >
                   {node}
@@ -5126,7 +5197,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
 
       </div>{/* end story-sections wrapper */}
 
-      {showProofSidebar && (
+      {showProofSidebar && !canvasActive && (
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 20, position: 'sticky', top: 20, alignSelf: 'start' }}>
           <GithubProof project={project} />
           <ProjectAttachments project={project} />
