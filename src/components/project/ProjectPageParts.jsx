@@ -79,6 +79,7 @@ import { DangerTriangleIcon as AlertTriangle } from '@solar-icons/react/bold/dan
 import { UserIcon as User } from '@solar-icons/react/bold/user'
 import { PaintRollerIcon as Paintbrush } from '@solar-icons/react/bold/paint-roller'
 import { WindowFrameIcon as LayoutTemplate } from '@solar-icons/react/bold/window-frame'
+import { MaximizeSquareMinimalisticIcon as Square } from '@solar-icons/react/bold/maximize-square-minimalistic'
 
 // Colunas que quem não tem sessão tem grant para ler (065_security_hardening
 // + 089_anon_project_select_columns) — sem notas do professor. Autenticado
@@ -1293,6 +1294,7 @@ export const BLOCK_TYPES = [
   { type: 'github',  label: 'GitHub',        Icon: FileText,   desc: 'Card do repositório com linguagens' },
   { type: 'linkedin', label: 'LinkedIn',    Icon: User,       desc: 'Card do perfil LinkedIn' },
   { type: 'divider', label: 'Divisor',       Icon: Minus,      desc: 'Linha separadora de secções' },
+  { type: 'shape',   label: 'Forma',         Icon: Square,     desc: 'Elemento gráfico decorativo (círculo, retângulo)' },
   { type: 'dbtable', label: 'Tabela de dados', Icon: Database, desc: 'Dados reais de uma tabela ligada, em direto' },
 ]
 
@@ -1309,6 +1311,7 @@ export function newBlock(type, posIndex = 0) {
     icon: '', // callout: aviso/ideia/sucesso/seta (ver CALLOUT_ICONS)
     cardTitle: '',
     cardRows: [{ label: '', value: '', type: 'text' }, { label: '', value: '', type: 'text' }],
+    shapeKind: 'rect', shapeSize: 'md', // shape: forma decorativa (círculo/retângulo) + tamanho
     // Position in the freeform canvas (% of canvas width/height) — staggered
     // so newly-added blocks don't all stack on top of each other at 0,0.
     pos: { x: 8 + (posIndex % 4) * 6, y: 8 + (posIndex % 5) * 10 },
@@ -1471,27 +1474,67 @@ export function useDragBlocks(blocks, setBlocks) {
 // `onMove(item, pos)` instead of us writing directly to previewBlocks, so
 // the same hook drives both kinds without knowing where each one's pos is
 // actually stored (previewBlocks for blocks, layoutOrder for sections). ──
+const CANVAS_DRAG_IGNORE_SELECTOR = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-drag]'
+const CANVAS_DRAG_THRESHOLD = 4
+
+function suppressClickOnce(e) {
+  e.preventDefault()
+  e.stopPropagation()
+}
+
 export function useCanvasDrag(canvasRef, onMove) {
   const draggingItem = useRef(null)
   const offset = useRef({ x: 0, y: 0 })
+  const pendingStart = useRef(null)
+  const started = useRef(false)
+
+  // Um input/select real continua a bloquear o drag logo no pointerdown
+  // (escrever texto, focar um campo), mas um <a>/<button> que cobre o
+  // card inteiro — caso do card "Link ativo", que é um <a> de ponta a
+  // ponta — não pode: se saíssemos aqui, o card nunca teria um ponto
+  // clicável que não fosse "abrir o link", e o arrasto ficava impossível
+  // nele (17/12, causa real de outro card que "não dava"). Em vez disso
+  // deixamos o drag começar à mesma, e só quando o movimento passa o
+  // threshold — ou seja, é mesmo um arrasto, não um clique — é que
+  // suprimimos o click nativo que o <a>/<button> dispararia a seguir.
+  const ALWAYS_BLOCK_SELECTOR = 'input, textarea, select, [contenteditable="true"], [data-no-drag]'
 
   function onPointerDown(e, item) {
     const canvas = canvasRef.current
     if (!canvas) return
-    e.preventDefault()
-    draggingItem.current = item
-    const rect = canvas.getBoundingClientRect()
-    const curX = (item.pos?.x ?? 8) / 100 * rect.width
-    const curY = (item.pos?.y ?? 8) / 100 * rect.height
-    offset.current = { x: e.clientX - rect.left - curX, y: e.clientY - rect.top - curY }
+    if (e.target.closest(ALWAYS_BLOCK_SELECTOR)) return
+    const isInteractive = !!e.target.closest(CANVAS_DRAG_IGNORE_SELECTOR)
+    pendingStart.current = { item, startX: e.clientX, startY: e.clientY, isInteractive }
+    started.current = false
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', onPointerUp)
   }
 
+  function beginDrag(e) {
+    const canvas = canvasRef.current
+    const { item, isInteractive } = pendingStart.current
+    started.current = true
+    draggingItem.current = item
+    const rect = canvas.getBoundingClientRect()
+    const curX = (item.pos?.x ?? 8) / 100 * rect.width
+    const curY = (item.pos?.y ?? 8) / 100 * rect.height
+    offset.current = { x: e.clientX - rect.left - curX, y: e.clientY - rect.top - curY }
+    if (isInteractive) {
+      window.addEventListener('click', suppressClickOnce, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', suppressClickOnce, { capture: true }), 400)
+    }
+  }
+
   function onPointerMove(e) {
     const canvas = canvasRef.current
-    if (!canvas || !draggingItem.current) return
+    if (!canvas || !pendingStart.current) return
+    if (!started.current) {
+      const { startX, startY } = pendingStart.current
+      if (Math.abs(e.clientX - startX) < CANVAS_DRAG_THRESHOLD && Math.abs(e.clientY - startY) < CANVAS_DRAG_THRESHOLD) return
+      beginDrag(e)
+    }
+    e.preventDefault()
     const rect = canvas.getBoundingClientRect()
     let x = (e.clientX - rect.left - offset.current.x) / rect.width * 100
     let y = (e.clientY - rect.top - offset.current.y) / rect.height * 100
@@ -1502,6 +1545,8 @@ export function useCanvasDrag(canvasRef, onMove) {
 
   function onPointerUp() {
     draggingItem.current = null
+    pendingStart.current = null
+    started.current = false
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
     window.removeEventListener('pointercancel', onPointerUp)
@@ -2335,6 +2380,18 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
 
       {/* ── Card style + preview theme scoped CSS ── */}
       <style>{`
+        /* Sem isto, o Chrome inicia o seu próprio drag nativo (HTML5 DnD)
+           ao arrastar um <a>/<img> — e um card do canvas livre pode ser,
+           por inteiro, um link (ex. "Link ativo") ou conter imagens. O
+           drag nativo do browser rouba o ponteiro a meio do gesto e os
+           eventos pointermove do nosso hook param de chegar, fazendo o
+           card parecer preso a meio do arrasto (17/12, causa real de
+           outro card que "não dava": não falhava ao início, parava a
+           meio). Só desliga dentro do canvas, nunca na preview pública. */
+        [data-canvas-key] a, [data-canvas-key] img {
+          -webkit-user-drag: none;
+          user-drag: none;
+        }
         /* Card style applies to BOTH owner-view cards AND preview section cards */
         [data-pv-cs="flat"] .proj-card,
         [data-pv-cs="flat"] .pv-section-card {
@@ -4141,6 +4198,36 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           ))}
                         </div>
                       )}
+                      {block.type === 'shape' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'rect', l: 'Retângulo' }, { v: 'circle', l: 'Círculo' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'shapeKind', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.shapeKind || 'rect') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.shapeKind || 'rect') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.shapeKind || 'rect') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'sm', l: 'Pequeno' }, { v: 'md', l: 'Médio' }, { v: 'lg', l: 'Grande' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'shapeSize', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.shapeSize || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.shapeSize || 'md') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.shapeSize || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {block.type === 'dbtable' && (
                         dbTablesForBlock.length === 0 ? (
                           <p style={{ margin: 0, fontSize: 11, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
@@ -4332,6 +4419,30 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     )
                 })}
                 </div>
+                {previewStyle.canvasMode && (() => {
+                  const proofRows = [
+                    { key: 'liveproof', label: 'Link ativo', show: !!project?.portfolio_url },
+                    { key: 'github', label: 'GitHub', show: !!project?.github_stats?.commits && !project?.preview_style?.githubHidden },
+                    { key: 'api', label: 'Integração API', show: true },
+                    { key: 'attachments', label: 'Ficheiros', show: true },
+                  ].filter(r => r.show)
+                  if (proofRows.length === 0) return null
+                  return (
+                    <div style={{ marginTop: 14 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>Cards de prova</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                        {proofRows.map(row => (
+                          <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--color-bg-alt)', border: '1px solid var(--color-border)', borderRadius: 10, padding: '8px 10px' }}>
+                            <span style={{ fontSize: 12, fontWeight: 600, flex: 1, color: 'var(--color-text)' }}>{row.label}</span>
+                            <button onClick={() => locateCanvasItem(itemKey({ kind: 'proof', key: row.key }))} title="Localizar no canvas"
+                              style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                            ><Target size={12} /></button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
                 <p style={{ margin: '12px 0 0', fontSize: 10, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
                   A ordem é guardada ao clicar em "Guardar alterações".
                 </p>
@@ -4806,6 +4917,17 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
             <div key={block.id}><DbTableBlock projectId={project.id} tableId={block.url} /></div>
           )
 
+          if (block.type === 'shape') {
+            const size = { sm: 60, md: 110, lg: 180 }[block.shapeSize || 'md']
+            return (
+              <div key={block.id} style={{
+                width: size, height: size,
+                borderRadius: block.shapeKind === 'circle' ? '50%' : 20,
+                background: `${accent}2e`, border: `2px solid ${accent}`,
+              }} />
+            )
+          }
+
           return null
         }
 
@@ -5062,6 +5184,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
               }).length || 1
               const missingCols = missingTotal >= 6 ? 3 : missingTotal >= 2 ? 2 : 1
               const missingRows = Math.max(Math.ceil(missingTotal / missingCols), 1)
+              // Largura máxima do card em função do nº de colunas da grelha
+              // (mesma heurística do toggle "Posição livre" e do fallback
+              // acima): sem isto, um card com 360px fixos ocupava mais do
+              // que uma coluna inteira quando havia 2-3 colunas num canvas
+              // de largura normal, sobrepondo o card vizinho por cima dele
+              // e fazendo o clique acertar no item errado (17/12, causa
+              // real de "alguns cards não davam" — não era o drag, era a
+              // sobreposição da grelha inicial a tapar o card certo).
+              const gridCols = canvasItems.length >= 6 ? 3 : canvasItems.length >= 2 ? 2 : 1
+              const maxCardWidth = `min(360px, ${(88 / gridCols - 3).toFixed(1)}%)`
               return canvasItems.map(item => {
                 const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id])
                   : item.kind === 'proof' ? renderOneProof(item.key)
@@ -5088,7 +5220,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   style={{
                     position: 'absolute',
                     left: `${pos.x}%`, top: `${pos.y}%`,
-                    width: 'min(360px, 80%)',
+                    width: maxCardWidth,
                     cursor: isOwner && previewEditing ? 'grab' : 'default',
                     touchAction: 'none',
                     borderRadius: 14,
