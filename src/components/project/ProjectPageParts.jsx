@@ -4,7 +4,7 @@
 // ScoreRing, Section, etc.) ficam todos aqui; o ProjectPage principal
 // importa de volta só o que a função principal ainda usa.
 
-import { useEffect, useState, useRef, useMemo, useCallback, memo, lazy, Suspense } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, memo, lazy, Suspense } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabase'
 import { toWebP } from '../../lib/imageOptimize'
@@ -1557,6 +1557,43 @@ export function useCanvasDrag(canvasRef, onMove) {
   return { onPointerDown }
 }
 
+// Resize livre de um item do canvas (18/12, pedido do Gustavo: "resize do
+// projeto ou assim"). Cada item guarda o seu próprio {w,h} em px, à parte
+// da posição; sem tamanho guardado usa-se o maxCardWidth automático de
+// sempre. stopPropagation no pointerdown da pega impede o useCanvasDrag de
+// interpretar o mesmo gesto como um arrasto de posição.
+export function useCanvasResize(onResize) {
+  const dragging = useRef(null)
+  function onPointerDown(e, item, startSize, startRect) {
+    e.stopPropagation()
+    e.preventDefault()
+    dragging.current = {
+      item,
+      startX: e.clientX, startY: e.clientY,
+      startW: startSize?.w ?? startRect.width,
+      startH: startSize?.h ?? startRect.height,
+    }
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
+  }
+  function onPointerMove(e) {
+    if (!dragging.current) return
+    e.preventDefault()
+    const { item, startX, startY, startW, startH } = dragging.current
+    const w = Math.max(90, Math.min(900, Math.round(startW + (e.clientX - startX))))
+    const h = Math.max(50, Math.min(900, Math.round(startH + (e.clientY - startY))))
+    onResize(item, { w, h })
+  }
+  function onPointerUp() {
+    dragging.current = null
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
+  }
+  return { onResizePointerDown: onPointerDown }
+}
+
 // ── Public visitor view ────────────────────────────────────────────────────────
 export const wsInput = {
   width: '100%', boxSizing: 'border-box',
@@ -1956,6 +1993,38 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
     }
   }, [setPreviewBlocks, setPreviewStyle])
   const { onPointerDown: onCanvasPointerDown } = useCanvasDrag(canvasRef, updateCanvasItemPos)
+  // Resize livre por item (18/12): mesmo esquema de chaves do updateCanvasItemPos,
+  // mas guarda {w,h} em vez de {x,y}.
+  const updateCanvasItemSize = useCallback((item, size) => {
+    if (item.kind === 'block') {
+      setPreviewBlocks(bs => bs.map(b => b.id === item.id ? { ...b, size } : b))
+    } else {
+      setPreviewStyle(ps => ({ ...ps, sectionSize: { ...(ps.sectionSize || {}), [item.key]: size } }))
+    }
+  }, [setPreviewBlocks, setPreviewStyle])
+  const { onResizePointerDown } = useCanvasResize(updateCanvasItemSize)
+  // Altura real do canvas livre (18/12): em vez de uma fórmula a adivinhar
+  // (nº de itens * 130), mede o fundo real do item mais baixo depois de
+  // cada render e usa isso como altura do contentor. Resolve o espaço vazio
+  // no final da página que a fórmula antiga deixava sempre que os itens
+  // não ocupavam a gama de % que ela assumia.
+  const [canvasMeasuredHeight, setCanvasMeasuredHeight] = useState(0)
+  useLayoutEffect(() => {
+    const el = canvasRef.current
+    if (!el) return
+    const measure = () => {
+      let maxBottom = 0
+      el.querySelectorAll('[data-canvas-key]').forEach(child => {
+        const bottom = child.offsetTop + child.offsetHeight
+        if (bottom > maxBottom) maxBottom = bottom
+      })
+      setCanvasMeasuredHeight(prev => (Math.abs(prev - maxBottom) > 4 ? maxBottom : prev))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    el.querySelectorAll('[data-canvas-key]').forEach(c => ro.observe(c))
+    return () => ro.disconnect()
+  })
   // Localizar um card no canvas livre: pode estar empilhado por cima de
   // outro (dois itens sem posição caem perto um do outro), por isso um
   // botão "ir lá" na lista é a única forma fiável de o encontrar, em vez
@@ -5203,7 +5272,10 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
             key="canvas" ref={canvasRef}
             style={{
               position: 'relative', width: '100%',
-              minHeight: Math.max(isOwner && previewEditing ? window.innerHeight * 0.7 : 0, canvasItems.length * 130),
+              minHeight: Math.max(
+                isOwner && previewEditing ? Math.min(window.innerHeight * 0.4, 320) : 0,
+                canvasMeasuredHeight + (isOwner && previewEditing ? 60 : 24),
+              ),
               // Sem caixa: o canvas É a página, não uma área identificável
               // dentro dela (17/12, pedido do Gustavo: "free space" de
               // verdade, nunca um bloco com fundo/borda próprios). A linha
@@ -5257,6 +5329,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 }
                 const thisKey = itemKey(item)
                 const isHighlighted = highlightCanvasKey === thisKey
+                // Tamanho livre por item (18/12, pedido do Gustavo): sem
+                // nada guardado, usa-se a largura automática de sempre
+                // (maxCardWidth) e altura ao conteúdo; com um {w,h}
+                // guardado, usam-se esses px diretamente.
+                const savedSize = item.kind === 'block' ? blocksById[item.id]?.size : previewStyle.sectionSize?.[item.key]
                 return (
                 <div
                   key={thisKey}
@@ -5265,7 +5342,8 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   style={{
                     position: 'absolute',
                     left: `${pos.x}%`, top: `${pos.y}%`,
-                    width: maxCardWidth,
+                    width: savedSize?.w ? `${savedSize.w}px` : maxCardWidth,
+                    height: savedSize?.h ? `${savedSize.h}px` : undefined,
                     cursor: isOwner && previewEditing ? 'grab' : 'default',
                     touchAction: 'none',
                     borderRadius: 14,
@@ -5273,9 +5351,26 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     outlineOffset: 4,
                     boxShadow: isHighlighted ? '0 0 0 8px color-mix(in srgb, var(--color-primary) 18%, transparent)' : 'none',
                     transition: 'outline 0.2s, box-shadow 0.2s',
+                    overflow: savedSize?.h ? 'auto' : 'visible',
                   }}
                 >
                   {node}
+                  {isOwner && previewEditing && (
+                    <div
+                      data-no-drag
+                      title="Arrastar para redimensionar"
+                      onPointerDown={e => {
+                        const rect = e.currentTarget.parentElement.getBoundingClientRect()
+                        onResizePointerDown(e, item, savedSize, rect)
+                      }}
+                      style={{
+                        position: 'absolute', right: -6, bottom: -6,
+                        width: 18, height: 18, borderRadius: 6,
+                        background: 'var(--color-primary)', border: '2px solid var(--color-bg)',
+                        cursor: 'nwse-resize', zIndex: 6,
+                      }}
+                    />
+                  )}
                 </div>
                 )
               })
