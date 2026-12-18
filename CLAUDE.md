@@ -85,6 +85,8 @@ Sempre que um erro teu for corrigido (por mim, ou por ti próprio ao perceberes 
 
 Antes de começares qualquer tarefa não-trivial, lê `docs/licoes-aprendidas.md` (é carregado automaticamente por este ficheiro) e verifica se algum erro passado se aplica aqui.
 
+`docs/licoes-aprendidas.md` é carregado por inteiro em toda sessão, por isso mantém-no com no máximo ~15 entradas mais recentes (decidido 2026-12-18, depois de ter crescido para 65 entradas e gastar dezenas de milhares de tokens por sessão). Quando ultrapassar isso, corta as entradas mais antigas do topo deste ficheiro para `docs/licoes-aprendidas-arquivo.md` (sem apagar nada, só mover) — esse arquivo não é carregado automaticamente, só o lês se precisares de histórico antigo.
+
 <!--
 Nota: mantém este ficheiro abaixo de ~200 linhas — é lido em TODAS as sessões e cada linha extra custa tokens em toda conversa.
 Detalhes maiores (esquema completo da BD, o playbook comercial de 31 páginas, etc.) devem viver em ficheiros
