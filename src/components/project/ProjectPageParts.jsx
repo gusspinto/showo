@@ -5356,7 +5356,10 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 <div
                   key={thisKey}
                   data-canvas-key={thisKey}
-                  onPointerDown={isOwner && previewEditing ? (e => onCanvasPointerDown(e, { ...item, pos })) : undefined}
+                  onPointerDown={isOwner && previewEditing ? (e => {
+                    if (!e.target.closest('input, textarea, select, [contenteditable="true"], [data-no-drag]')) e.preventDefault()
+                    onCanvasPointerDown(e, { ...item, pos })
+                  }) : undefined}
                   style={{
                     position: 'absolute',
                     left: `${pos.x}%`, top: `${pos.y}%`,
@@ -5364,6 +5367,8 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     height: savedSize?.h ? `${savedSize.h}px` : undefined,
                     cursor: isOwner && previewEditing ? 'grab' : 'default',
                     touchAction: 'none',
+                    userSelect: isOwner && previewEditing ? 'none' : undefined,
+                    WebkitUserSelect: isOwner && previewEditing ? 'none' : undefined,
                     borderRadius: 14,
                     outline: isHighlighted ? '3px solid var(--color-primary)' : 'none',
                     outlineOffset: 4,
