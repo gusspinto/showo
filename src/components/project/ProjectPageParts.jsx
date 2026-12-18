@@ -1581,8 +1581,8 @@ export function useCanvasResize(onResize) {
     if (!dragging.current) return
     e.preventDefault()
     const { item, startX, startY, startW, startH } = dragging.current
-    const w = Math.max(90, Math.min(900, Math.round(startW + (e.clientX - startX))))
-    const h = Math.max(50, Math.min(900, Math.round(startH + (e.clientY - startY))))
+    const w = Math.max(90, Math.min(650, Math.round(startW + (e.clientX - startX))))
+    const h = Math.max(50, Math.min(650, Math.round(startH + (e.clientY - startY))))
     onResize(item, { w, h })
   }
   function onPointerUp() {
@@ -3364,11 +3364,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                         <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <span style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)', fontWeight: 600 }}>Largura (px)</span>
                           <input
-                            type="number" min={90} max={900}
+                            type="number" min={90} max={650}
                             value={selSize?.w ?? ''}
                             placeholder="auto"
                             onChange={e => {
-                              const w = e.target.value === '' ? undefined : Math.max(90, Math.min(900, Number(e.target.value)))
+                              const w = e.target.value === '' ? undefined : Math.max(90, Math.min(650, Number(e.target.value)))
                               updateCanvasItemSize(selItemObj, { w, h: selSize?.h })
                             }}
                             style={{ width: '100%', fontSize: 13, fontWeight: 600, padding: '8px 9px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)', fontFamily: 'inherit' }}
@@ -3377,11 +3377,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                         <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <span style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)', fontWeight: 600 }}>Altura (px)</span>
                           <input
-                            type="number" min={50} max={900}
+                            type="number" min={50} max={650}
                             value={selSize?.h ?? ''}
                             placeholder="auto"
                             onChange={e => {
-                              const h = e.target.value === '' ? undefined : Math.max(50, Math.min(900, Number(e.target.value)))
+                              const h = e.target.value === '' ? undefined : Math.max(50, Math.min(650, Number(e.target.value)))
                               updateCanvasItemSize(selItemObj, { w: selSize?.w, h })
                             }}
                             style={{ width: '100%', fontSize: 13, fontWeight: 600, padding: '8px 9px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)', fontFamily: 'inherit' }}
@@ -5432,6 +5432,14 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     left: `${pos.x}%`, top: `${pos.y}%`,
                     width: savedSize?.w ? `${savedSize.w}px` : maxCardWidth,
                     height: savedSize?.h ? `${savedSize.h}px` : undefined,
+                    // Um item com tamanho manual grande (ex: alguém arrastou a
+                    // pega longe demais) pode ficar a cobrir outros cartões
+                    // menores por cima, roubando-lhes o clique mesmo sem
+                    // conteúdo visível nessa zona (18/12, caso real: um card
+                    // de 828x819px escondia o "Orientador" por baixo, e
+                    // arrastar o Orientador na verdade movia o card gigante).
+                    // Cartões sem tamanho manual (auto) ficam sempre por cima.
+                    zIndex: savedSize?.w || savedSize?.h ? 1 : 2,
                     cursor: isOwner && previewEditing ? 'grab' : 'default',
                     touchAction: 'none',
                     userSelect: isOwner && previewEditing ? 'none' : undefined,
