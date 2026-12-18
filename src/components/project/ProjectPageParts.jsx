@@ -2008,17 +2008,34 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   // cada render e usa isso como altura do contentor. Resolve o espaço vazio
   // no final da página que a fórmula antiga deixava sempre que os itens
   // não ocupavam a gama de % que ela assumia.
+  // canvasItemYRef guarda o y% (vindo do estado, não do DOM) de cada item
+  // no render mais recente, escrito ao mesmo tempo que cada item é
+  // desenhado (ver "canvasItemYRef.current[thisKey] = pos.y" mais abaixo).
+  const canvasItemYRef = useRef({})
   const [canvasMeasuredHeight, setCanvasMeasuredHeight] = useState(0)
   useLayoutEffect(() => {
     const el = canvasRef.current
     if (!el) return
+    // Cálculo direto, nunca por realimentação (18/12: a 1ª versão lia o
+    // offsetTop/offsetHeight real do DOM, que já inclui o top em % da
+    // ALTURA ATUAL do contentor — mudar a altura muda o offsetTop, que
+    // volta a mudar a altura calculada, um ciclo que só converge devagar
+    // (fator ~y/100, perto de 1 para itens no fundo) e disparava
+    // "Maximum update depth exceeded" do React em produção. Em vez disso:
+    // a altura intrínseca de cada item (offsetHeight) não depende da
+    // altura do contentor (só a posição top é que é %), e o y vem do
+    // estado (canvasItemYRef), nunca do DOM — por isso dá para calcular a
+    // altura certa numa só vez, sem qualquer ciclo.
     const measure = () => {
-      let maxBottom = 0
+      let required = 0
       el.querySelectorAll('[data-canvas-key]').forEach(child => {
-        const bottom = child.offsetTop + child.offsetHeight
-        if (bottom > maxBottom) maxBottom = bottom
+        const key = child.getAttribute('data-canvas-key')
+        const y = Math.min(canvasItemYRef.current[key] ?? 8, 92)
+        const h = child.offsetHeight
+        const neededForThis = h / (1 - y / 100)
+        if (neededForThis > required) required = neededForThis
       })
-      setCanvasMeasuredHeight(prev => (Math.abs(prev - maxBottom) > 4 ? maxBottom : prev))
+      setCanvasMeasuredHeight(prev => (Math.abs(prev - required) > 4 ? required : prev))
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -5328,6 +5345,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   missingIdx += 1
                 }
                 const thisKey = itemKey(item)
+                canvasItemYRef.current[thisKey] = pos.y
                 const isHighlighted = highlightCanvasKey === thisKey
                 // Tamanho livre por item (18/12, pedido do Gustavo): sem
                 // nada guardado, usa-se a largura automática de sempre
