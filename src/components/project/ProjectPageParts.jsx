@@ -1295,6 +1295,7 @@ export const BLOCK_TYPES = [
   { type: 'linkedin', label: 'LinkedIn',    Icon: User,       desc: 'Card do perfil LinkedIn' },
   { type: 'divider', label: 'Divisor',       Icon: Minus,      desc: 'Linha separadora de secções' },
   { type: 'shape',   label: 'Forma',         Icon: Square,     desc: 'Elemento gráfico decorativo (círculo, retângulo)' },
+  { type: 'line',    label: 'Linha',         Icon: Minus,      desc: 'Linha decorativa livre, em qualquer posição' },
   { type: 'dbtable', label: 'Tabela de dados', Icon: Database, desc: 'Dados reais de uma tabela ligada, em direto' },
 ]
 
@@ -1312,6 +1313,7 @@ export function newBlock(type, posIndex = 0) {
     cardTitle: '',
     cardRows: [{ label: '', value: '', type: 'text' }, { label: '', value: '', type: 'text' }],
     shapeKind: 'rect', shapeSize: 'md', // shape: forma decorativa (círculo/retângulo) + tamanho
+    lineOrientation: 'horizontal', lineLength: 'md', // line: linha decorativa livre (orientação + comprimento)
     // Position in the freeform canvas (% of canvas width/height) — staggered
     // so newly-added blocks don't all stack on top of each other at 0,0.
     pos: { x: 8 + (posIndex % 4) * 6, y: 8 + (posIndex % 5) * 10 },
@@ -4228,6 +4230,36 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           </div>
                         </div>
                       )}
+                      {block.type === 'line' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'horizontal', l: 'Horizontal' }, { v: 'vertical', l: 'Vertical' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'lineOrientation', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.lineOrientation || 'horizontal') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.lineOrientation || 'horizontal') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.lineOrientation || 'horizontal') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'sm', l: 'Curta' }, { v: 'md', l: 'Média' }, { v: 'lg', l: 'Longa' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'lineLength', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.lineLength || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.lineLength || 'md') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.lineLength || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {block.type === 'dbtable' && (
                         dbTablesForBlock.length === 0 ? (
                           <p style={{ margin: 0, fontSize: 11, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
@@ -4924,6 +4956,19 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 width: size, height: size,
                 borderRadius: block.shapeKind === 'circle' ? '50%' : 20,
                 background: `${accent}2e`, border: `2px solid ${accent}`,
+              }} />
+            )
+          }
+
+          if (block.type === 'line') {
+            const vertical = block.lineOrientation === 'vertical'
+            const length = { sm: 60, md: 140, lg: 260 }[block.lineLength || 'md']
+            return (
+              <div key={block.id} style={{
+                width: vertical ? 3 : length,
+                height: vertical ? length : 3,
+                borderRadius: 2,
+                background: block.color || accent,
               }} />
             )
           }
