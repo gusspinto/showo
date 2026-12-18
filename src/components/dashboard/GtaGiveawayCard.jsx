@@ -113,7 +113,7 @@ export default function GtaGiveawayCard({ userId, profile, projectCount }) {
             {briefing.map((line, i) => <li key={i} style={{ marginBottom: 4 }}>{line}</li>)}
           </ul>
           <p style={{ margin: '0 0 6px', fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)' }}>{CRITERIA_ANNOUNCEMENT}</p>
-          <p style={{ margin: '0 0 14px', fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)' }}>{WINNER_ANNOUNCEMENT}</p>
+          <p style={{ margin: '0 0 14px', fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--color-primary)' }}>{WINNER_ANNOUNCEMENT}</p>
         </>
       )}
 
@@ -140,7 +140,7 @@ export default function GtaGiveawayCard({ userId, profile, projectCount }) {
             Avisamos por email quem ganha.{!isSchoolAccount && ' Se ainda não assinaste o Plus ou o anual esta semana, continuas a tempo de garantir o mês extra.'}
           </p>
           <p style={{ margin: '0 0 6px', fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)' }}>{CRITERIA_ANNOUNCEMENT}</p>
-          <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)' }}>{WINNER_ANNOUNCEMENT}</p>
+          <p style={{ margin: 0, fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--color-primary)' }}>{WINNER_ANNOUNCEMENT}</p>
         </>
       )}
 
