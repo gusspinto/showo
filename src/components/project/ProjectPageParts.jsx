@@ -1489,6 +1489,10 @@ export function useCanvasDrag(canvasRef, onMove) {
   const offset = useRef({ x: 0, y: 0 })
   const pendingStart = useRef(null)
   const started = useRef(false)
+  // Exposto para quem precisa de saber, em tempo real, se um card está a
+  // ser arrastado agora mesmo (18/12: a medição da altura do canvas usa
+  // isto para nunca recalcular a meio de um arrasto — ver mais abaixo).
+  const isDraggingRef = useRef(false)
 
   // Um input/select real continua a bloquear o drag logo no pointerdown
   // (escrever texto, focar um campo), mas um <a>/<button> que cobre o
@@ -1517,6 +1521,7 @@ export function useCanvasDrag(canvasRef, onMove) {
     const canvas = canvasRef.current
     const { item, isInteractive } = pendingStart.current
     started.current = true
+    isDraggingRef.current = true
     draggingItem.current = item
     const rect = canvas.getBoundingClientRect()
     const curX = (item.pos?.x ?? 8) / 100 * rect.width
@@ -1549,12 +1554,13 @@ export function useCanvasDrag(canvasRef, onMove) {
     draggingItem.current = null
     pendingStart.current = null
     started.current = false
+    isDraggingRef.current = false
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
     window.removeEventListener('pointercancel', onPointerUp)
   }
 
-  return { onPointerDown }
+  return { onPointerDown, isDraggingRef }
 }
 
 // Resize livre de um item do canvas (18/12, pedido do Gustavo: "resize do
@@ -1592,6 +1598,37 @@ export function useCanvasResize(onResize) {
     window.removeEventListener('pointercancel', onPointerUp)
   }
   return { onResizePointerDown: onPointerDown }
+}
+
+// Resize manual da ALTURA DO PROJETO (canvas inteiro), pedido explícito do
+// Gustavo (18/12): "deixa estar uma coisa do resize no canto inferior
+// direito, em que me permite dar o resize do projeto". É uma pega à parte,
+// fora de qualquer card, para nunca se confundir com mover um bloco perto
+// do fundo — mover um bloco nunca mexe nisto, só esta pega mexe.
+function useCanvasHeightResize(onResize) {
+  const dragging = useRef(null)
+  function onPointerDown(e, startHeight) {
+    e.stopPropagation()
+    e.preventDefault()
+    dragging.current = { startY: e.clientY, startHeight }
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
+  }
+  function onPointerMove(e) {
+    if (!dragging.current) return
+    e.preventDefault()
+    const { startY, startHeight } = dragging.current
+    const h = Math.max(240, Math.round(startHeight + (e.clientY - startY)))
+    onResize(h)
+  }
+  function onPointerUp() {
+    dragging.current = null
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
+  }
+  return { onHeightResizePointerDown: onPointerDown }
 }
 
 // ── Public visitor view ────────────────────────────────────────────────────────
@@ -1992,7 +2029,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
       setPreviewStyle(ps => ({ ...ps, sectionPos: { ...(ps.sectionPos || {}), [item.key]: pos } }))
     }
   }, [setPreviewBlocks, setPreviewStyle])
-  const { onPointerDown: onCanvasPointerDown } = useCanvasDrag(canvasRef, updateCanvasItemPos)
+  const { onPointerDown: onCanvasPointerDown, isDraggingRef: canvasIsDraggingRef } = useCanvasDrag(canvasRef, updateCanvasItemPos)
   // Resize livre por item (18/12): mesmo esquema de chaves do updateCanvasItemPos,
   // mas guarda {w,h} em vez de {x,y}.
   const updateCanvasItemSize = useCallback((item, size) => {
@@ -2003,11 +2040,22 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
     }
   }, [setPreviewBlocks, setPreviewStyle])
   const { onResizePointerDown } = useCanvasResize(updateCanvasItemSize)
-  // Altura real do canvas livre (18/12): em vez de uma fórmula a adivinhar
-  // (nº de itens * 130), mede o fundo real do item mais baixo depois de
-  // cada render e usa isso como altura do contentor. Resolve o espaço vazio
-  // no final da página que a fórmula antiga deixava sempre que os itens
-  // não ocupavam a gama de % que ela assumia.
+  // Altura do projeto (18/12, pedido explícito do Gustavo: "deixa estar uma
+  // coisa do resize no canto inferior direito, em que me permite dar o
+  // resize do projeto"). Guardada à parte de qualquer card, em
+  // previewStyle.canvasHeight (px). Só a pega própria do canto do canvas
+  // mexe nisto — mover um bloco, mesmo perto do fundo, nunca lhe toca,
+  // fica só limitado a essa altura (clamp de y% já existente no drag).
+  const updateCanvasHeight = useCallback((h) => {
+    setPreviewStyle(ps => ({ ...ps, canvasHeight: h }))
+  }, [setPreviewStyle])
+  const { onHeightResizePointerDown } = useCanvasHeightResize(updateCanvasHeight)
+  const manualCanvasHeight = previewStyle.canvasHeight || null
+  // Altura automática do canvas livre, só usada enquanto não há altura
+  // manual guardada: mede o fundo real do item mais baixo depois de cada
+  // render e usa isso como altura do contentor. Resolve o espaço vazio no
+  // final da página que uma fórmula a adivinhar (nº de itens * 130)
+  // deixava sempre que os itens não ocupavam a gama de % que ela assumia.
   // canvasItemYRef guarda o y% (vindo do estado, não do DOM) de cada item
   // no render mais recente, escrito ao mesmo tempo que cada item é
   // desenhado (ver "canvasItemYRef.current[thisKey] = pos.y" mais abaixo).
@@ -2015,7 +2063,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   const [canvasMeasuredHeight, setCanvasMeasuredHeight] = useState(0)
   useLayoutEffect(() => {
     const el = canvasRef.current
-    if (!el) return
+    // Com altura manual definida, não há nada a medir: o contentor usa
+    // sempre esse valor fixo, e não se liga nenhum ResizeObserver —
+    // menos trabalho a cada render, e elimina de vez a causa do "trr"
+    // (recalcular e re-aplicar a altura a meio de um arrasto).
+    if (!el || manualCanvasHeight) return
     // Cálculo direto, nunca por realimentação (18/12: a 1ª versão lia o
     // offsetTop/offsetHeight real do DOM, que já inclui o top em % da
     // ALTURA ATUAL do contentor — mudar a altura muda o offsetTop, que
@@ -2027,6 +2079,12 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
     // estado (canvasItemYRef), nunca do DOM — por isso dá para calcular a
     // altura certa numa só vez, sem qualquer ciclo.
     const measure = () => {
+      // Nunca remedir a meio de um arrasto: ligar isto ao fundo real do
+      // DOM enquanto um card se move é a outra causa do engasgo ao
+      // arrastar (cada pointermove forçava reflow + possível novo
+      // render), para além de nunca ser preciso (só interessa depois de
+      // soltar o card).
+      if (canvasIsDraggingRef.current) return
       let required = 0
       el.querySelectorAll('[data-canvas-key]').forEach(child => {
         const key = child.getAttribute('data-canvas-key')
@@ -4080,6 +4138,15 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   }} />
                 </button>
               </div>
+              {previewStyle.canvasMode && previewStyle.canvasHeight && (
+                <div style={{ padding: '0 14px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)' }}>Altura do projeto fixa ({Math.round(previewStyle.canvasHeight)}px)</div>
+                  <button
+                    onClick={() => setPreviewStyle(ps => { const { canvasHeight, ...rest } = ps; return rest })}
+                    style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                  >Repor automático</button>
+                </div>
+              )}
 
               {/* Lista única reordenável: adicionar bloco + secções nativas +
                   blocos personalizados. O picker de blocos vai aqui dentro
@@ -5350,15 +5417,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         // itens (grelha inicial espalha-os ao longo de 85% da altura), para
         // não empilhar tudo fora da área visível num projeto com muito
         // conteúdo.
+        // Com altura manual (pega do canto), o contentor usa-a fixa — nunca
+        // cresce sozinho, nem com minHeight: é a ÚNICA forma de mudar a
+        // altura do projeto, mover um bloco não lhe toca (18/12, pedido
+        // explícito do Gustavo). Sem altura manual, mantém-se o
+        // comportamento automático de sempre (mede o conteúdo).
+        const canvasHeightStyle = manualCanvasHeight
+          ? { height: manualCanvasHeight }
+          : {
+              minHeight: Math.max(
+                isOwner && previewEditing ? Math.min(window.innerHeight * 0.4, 320) : 0,
+                canvasMeasuredHeight + (isOwner && previewEditing ? 60 : 24),
+              ),
+            }
         const canvas = canvasActive && canvasItems.length > 0 && (
           <div
             key="canvas" ref={canvasRef}
             style={{
               position: 'relative', width: '100%',
-              minHeight: Math.max(
-                isOwner && previewEditing ? Math.min(window.innerHeight * 0.4, 320) : 0,
-                canvasMeasuredHeight + (isOwner && previewEditing ? 60 : 24),
-              ),
+              ...canvasHeightStyle,
               // Sem caixa: o canvas É a página, não uma área identificável
               // dentro dela (17/12, pedido do Gustavo: "free space" de
               // verdade, nunca um bloco com fundo/borda próprios). A linha
@@ -5370,6 +5447,29 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
               overflow: isOwner && previewEditing ? 'visible' : 'hidden',
             }}
           >
+            {isOwner && previewEditing && (
+              <div
+                data-no-drag
+                title="Arrastar para redimensionar o projeto"
+                onPointerDown={e => {
+                  const rect = canvasRef.current.getBoundingClientRect()
+                  onHeightResizePointerDown(e, manualCanvasHeight || rect.height)
+                }}
+                style={{
+                  // Dentro do canto, nunca a sair do canvas (18/12: fora
+                  // dele, ficava parcialmente tapada pelo painel lateral do
+                  // workspace sempre que o canvas chega à borda direita do
+                  // ecrã, impossível de clicar nessa zona).
+                  position: 'absolute', right: 6, bottom: 6,
+                  width: 28, height: 28, borderRadius: 8,
+                  background: 'var(--color-bg)', border: '2px solid var(--color-primary)',
+                  cursor: 'nwse-resize', zIndex: 20,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                <div style={{ width: 9, height: 9, borderRight: '2px solid var(--color-primary)', borderBottom: '2px solid var(--color-primary)', borderRadius: '0 0 2px 0' }} />
+              </div>
+            )}
             {(() => {
               // Itens sem posição guardada (ex.: canvas ligado antes desta
               // versão existir, ou um bloco novo acabado de criar) não podem
