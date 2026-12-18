@@ -1354,29 +1354,37 @@ export function renderDiffBadge(diff) {
 }
 
 // ── Preview style options ──────────────────────────────────────────────────────
+// Fallback de cada fonte (18/12): nunca uma palavra-chave genérica tipo
+// `cursive`/`fantasy`, que o browser resolve para uma fonte de sistema
+// qualquer (em muitos casos, um script itálico feio) sempre que o Google
+// Font correspondente falha a carregar (rede lenta, extensão de bloqueio
+// de anúncios/scripts, etc.) — causa real de "a fonte não muda tudo":
+// enquanto a fonte pedida não carrega (ou nunca chega a carregar), todo o
+// texto que devia mudar continua a mostrar esse fallback genérico, dando
+// a sensação de a mudança não ter pegado em nada.
 export const FONT_OPTIONS = [
-  { key: 'default',  label: 'Montserrat', css: 'Montserrat, sans-serif',    sample: 'Aa' },
-  { key: 'inter',    label: 'Inter',      css: 'Inter, sans-serif',          sample: 'Aa' },
-  { key: 'syne',     label: 'Syne',       css: 'Syne, sans-serif',           sample: 'Aa' },
-  { key: 'fredoka',  label: 'Fredoka',    css: '"Fredoka One", cursive',     sample: 'Aa' },
-  { key: 'mono',     label: 'Mono',       css: '"Courier New", monospace',   sample: 'Aa' },
-  { key: 'serif',    label: 'Serif',      css: 'Georgia, serif',             sample: 'Aa' },
+  { key: 'default',  label: 'Montserrat', css: 'Montserrat, system-ui, sans-serif',          sample: 'Aa' },
+  { key: 'inter',    label: 'Inter',      css: 'Inter, system-ui, sans-serif',                sample: 'Aa' },
+  { key: 'syne',     label: 'Syne',       css: 'Syne, system-ui, sans-serif',                 sample: 'Aa' },
+  { key: 'fredoka',  label: 'Fredoka',    css: '"Fredoka One", system-ui, sans-serif',        sample: 'Aa' },
+  { key: 'mono',     label: 'Mono',       css: '"Courier New", ui-monospace, monospace',      sample: 'Aa' },
+  { key: 'serif',    label: 'Serif',      css: 'Georgia, "Times New Roman", serif',           sample: 'Aa' },
 ]
 
 export const TITLE_FONT_OPTIONS = [
-  { key: 'croogla',  label: 'Croogla',  css: 'Croogla, sans-serif',                    sample: 'Aw' },
-  { key: 'syne',     label: 'Syne',     css: 'Syne, sans-serif',                        sample: 'Aw' },
-  { key: 'playfair', label: 'Playfair', css: '"Playfair Display", serif',               sample: 'Aw' },
-  { key: 'space',    label: 'Space',    css: '"Space Grotesk", sans-serif',              sample: 'Aw' },
-  { key: 'fredoka',  label: 'Fredoka',  css: '"Fredoka One", cursive',                  sample: 'Aw' },
-  { key: 'inter',    label: 'Inter',    css: 'Inter, sans-serif',                        sample: 'Aw' },
+  { key: 'croogla',  label: 'Croogla',  css: 'Croogla, system-ui, sans-serif',                    sample: 'Aw' },
+  { key: 'syne',     label: 'Syne',     css: 'Syne, system-ui, sans-serif',                        sample: 'Aw' },
+  { key: 'playfair', label: 'Playfair', css: '"Playfair Display", Georgia, serif',                 sample: 'Aw' },
+  { key: 'space',    label: 'Space',    css: '"Space Grotesk", system-ui, sans-serif',              sample: 'Aw' },
+  { key: 'fredoka',  label: 'Fredoka',  css: '"Fredoka One", system-ui, sans-serif',                sample: 'Aw' },
+  { key: 'inter',    label: 'Inter',    css: 'Inter, system-ui, sans-serif',                        sample: 'Aw' },
   // Adicionadas 16/12 (pedido do Gustavo: mais fontes de exibição arrojadas,
   // alavanca barata para cada projeto parecer diferente). Carregadas
   // estaticamente em index.html, mesmo padrão das anteriores.
-  { key: 'bebas',    label: 'Bebas',    css: '"Bebas Neue", sans-serif',                sample: 'Aw' },
-  { key: 'archivo',  label: 'Archivo',  css: '"Archivo Black", sans-serif',             sample: 'Aw' },
-  { key: 'jetbrains',label: 'Mono',     css: '"JetBrains Mono", monospace',             sample: 'Aw' },
-  { key: 'cormorant',label: 'Cormorant',css: '"Cormorant Garamond", serif',             sample: 'Aw' },
+  { key: 'bebas',    label: 'Bebas',    css: '"Bebas Neue", system-ui, sans-serif',                sample: 'Aw' },
+  { key: 'archivo',  label: 'Archivo',  css: '"Archivo Black", system-ui, sans-serif',             sample: 'Aw' },
+  { key: 'jetbrains',label: 'Mono',     css: '"JetBrains Mono", ui-monospace, monospace',          sample: 'Aw' },
+  { key: 'cormorant',label: 'Cormorant',css: '"Cormorant Garamond", Georgia, serif',               sample: 'Aw' },
 ]
 
 // Fonte livre do Google Fonts — nome sanitizado (só letras/números/espaço)
@@ -2039,6 +2047,29 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
       setPreviewStyle(ps => ({ ...ps, sectionSize: { ...(ps.sectionSize || {}), [item.key]: size } }))
     }
   }, [setPreviewBlocks, setPreviewStyle])
+  // Tamanho do texto por item (18/12, pedido do Gustavo: dar mais controlo
+  // por bloco). Guardado à parte do tamanho em px do card — um multiplicador
+  // (0.85 a 1.45), aplicado como transform: scale() ao conteúdo do item, não
+  // ao wrapper de posição/tamanho. Funciona em qualquer tipo de bloco/secção
+  // sem ter de tocar no font-size interno de cada um (muitos usam px fixo,
+  // não em/rem, por isso um multiplicador de font-size não chegava a todos).
+  const getItemTextScale = useCallback((item) => {
+    const v = item.kind === 'block' ? previewBlocks.find(b => b.id === item.id)?.textScale : previewStyle.sectionTextScale?.[item.key]
+    return v || 1
+  }, [previewBlocks, previewStyle.sectionTextScale])
+  const updateCanvasItemTextScale = useCallback((item, scale) => {
+    if (item.kind === 'block') {
+      setPreviewBlocks(bs => bs.map(b => b.id === item.id ? { ...b, textScale: scale } : b))
+    } else {
+      setPreviewStyle(ps => ({ ...ps, sectionTextScale: { ...(ps.sectionTextScale || {}), [item.key]: scale } }))
+    }
+  }, [setPreviewBlocks, setPreviewStyle])
+  const withTextScale = useCallback((item, node) => {
+    if (!node) return node
+    const scale = getItemTextScale(item)
+    if (scale === 1) return node
+    return <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: `${(100 / scale).toFixed(2)}%` }}>{node}</div>
+  }, [getItemTextScale])
   const { onResizePointerDown } = useCanvasResize(updateCanvasItemSize)
   // Altura do projeto (18/12, pedido explícito do Gustavo: "deixa estar uma
   // coisa do resize no canto inferior direito, em que me permite dar o
@@ -3412,6 +3443,34 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     </div>
                   </div>
                 )}
+
+                {(() => {
+                  const selScale = getItemTextScale(selItemObj)
+                  const TEXT_SCALE_OPTIONS = [
+                    { v: 0.85, label: 'P' },
+                    { v: 1,    label: 'M' },
+                    { v: 1.2,  label: 'G' },
+                    { v: 1.45, label: 'XG' },
+                  ]
+                  return (
+                    <div style={wsGroup}>
+                      <div style={wsGroupLabel}>Tamanho do texto</div>
+                      <div style={{ display: 'flex', background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 9, padding: 3, gap: 2 }}>
+                        {TEXT_SCALE_OPTIONS.map(opt => (
+                          <button
+                            key={opt.v}
+                            onClick={() => updateCanvasItemTextScale(selItemObj, opt.v === 1 ? undefined : opt.v)}
+                            style={{
+                              flex: 1, textAlign: 'center', fontSize: 12, fontWeight: 700, padding: '7px', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', border: 'none',
+                              background: selScale === opt.v ? 'var(--color-surface-hover)' : 'transparent',
+                              color: selScale === opt.v ? 'var(--color-text)' : 'var(--color-text-secondary)',
+                            }}
+                          >{opt.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {previewStyle.canvasMode && (() => {
                   const selSize = isBlock ? block?.size : previewStyle.sectionSize?.[selId]
@@ -5376,7 +5435,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         }
 
         function renderItem(item) {
-          const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key)
+          const node = withTextScale(item, item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key))
           if (!node || !isOwner || !previewEditing) return node
 
           const key = itemKey(item)
@@ -5552,7 +5611,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     overflow: savedSize?.h ? 'auto' : 'visible',
                   }}
                 >
-                  {node}
+                  {withTextScale(item, node)}
                   {isOwner && previewEditing && (
                     <div
                       data-no-drag
