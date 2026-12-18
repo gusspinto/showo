@@ -2480,6 +2480,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           -webkit-user-drag: none;
           user-drag: none;
         }
+        /* Resize livre (18/12): sem isto, dar altura a um item deixava um
+           espaço vazio por baixo do cartão (a altura ia para o wrapper,
+           mas o conteúdo ficava só com a sua altura natural, no topo),
+           parecia um bug visual mesmo sem ser. O cartão passa a esticar
+           sempre até ao fundo do wrapper quando há um tamanho guardado. */
+        [data-canvas-key].has-saved-size > .pv-section-card,
+        [data-canvas-key].has-saved-size > .proj-card {
+          height: 100% !important;
+          box-sizing: border-box;
+        }
         /* Card style applies to BOTH owner-view cards AND preview section cards */
         [data-pv-cs="flat"] .proj-card,
         [data-pv-cs="flat"] .pv-section-card {
@@ -3345,6 +3355,49 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   </div>
                 )}
 
+                {previewStyle.canvasMode && (() => {
+                  const selSize = isBlock ? block?.size : previewStyle.sectionSize?.[selId]
+                  return (
+                    <div style={wsGroup}>
+                      <div style={wsGroupLabel}>Tamanho (posição livre)</div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <span style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)', fontWeight: 600 }}>Largura (px)</span>
+                          <input
+                            type="number" min={90} max={900}
+                            value={selSize?.w ?? ''}
+                            placeholder="auto"
+                            onChange={e => {
+                              const w = e.target.value === '' ? undefined : Math.max(90, Math.min(900, Number(e.target.value)))
+                              updateCanvasItemSize(selItemObj, { w, h: selSize?.h })
+                            }}
+                            style={{ width: '100%', fontSize: 13, fontWeight: 600, padding: '8px 9px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)', fontFamily: 'inherit' }}
+                          />
+                        </label>
+                        <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <span style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)', fontWeight: 600 }}>Altura (px)</span>
+                          <input
+                            type="number" min={50} max={900}
+                            value={selSize?.h ?? ''}
+                            placeholder="auto"
+                            onChange={e => {
+                              const h = e.target.value === '' ? undefined : Math.max(50, Math.min(900, Number(e.target.value)))
+                              updateCanvasItemSize(selItemObj, { w: selSize?.w, h })
+                            }}
+                            style={{ width: '100%', fontSize: 13, fontWeight: 600, padding: '8px 9px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)', fontFamily: 'inherit' }}
+                          />
+                        </label>
+                      </div>
+                      {selSize?.w || selSize?.h ? (
+                        <button
+                          onClick={() => updateCanvasItemSize(selItemObj, undefined)}
+                          style={{ textAlign: 'center', fontSize: 11.5, fontWeight: 700, padding: '7px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer', fontFamily: 'inherit' }}
+                        >Repor tamanho automático</button>
+                      ) : null}
+                    </div>
+                  )
+                })()}
+
                 <div style={wsGroup}>
                   <div style={wsGroupLabel}>Posição na página</div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -4113,6 +4166,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                             style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
                           ><Target size={12} /></button>
                         )}
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => setSelectedItem(itemKey(item))} title="Ajustar tamanho"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Square size={12} /></button>
+                        )}
                         <button onClick={() => {
                             setPreviewBlocks(bs => bs.filter(b => b.id !== block.id))
                             setPreviewStyle(ps => ps.layoutOrder?.length
@@ -4457,6 +4515,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                             style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
                           ><Target size={12} /></button>
                         )}
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => setSelectedItem(itemKey({ kind: 'section', key }))} title="Ajustar tamanho"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Square size={12} /></button>
+                        )}
                         <button
                           onClick={() => {
                             const newHidden = new Set(hidden)
@@ -4555,6 +4618,9 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                             <button onClick={() => locateCanvasItem(itemKey({ kind: 'proof', key: row.key }))} title="Localizar no canvas"
                               style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
                             ><Target size={12} /></button>
+                            <button onClick={() => setSelectedItem(itemKey({ kind: 'proof', key: row.key }))} title="Ajustar tamanho"
+                              style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                            ><Square size={12} /></button>
                           </div>
                         ))}
                       </div>
@@ -5356,6 +5422,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 <div
                   key={thisKey}
                   data-canvas-key={thisKey}
+                  className={savedSize?.h ? 'has-saved-size' : undefined}
                   onPointerDown={isOwner && previewEditing ? (e => {
                     if (!e.target.closest('input, textarea, select, [contenteditable="true"], [data-no-drag]')) e.preventDefault()
                     onCanvasPointerDown(e, { ...item, pos })
