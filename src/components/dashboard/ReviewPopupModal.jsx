@@ -14,7 +14,7 @@ import { supabase } from '../../lib/supabase'
    automaticamente permissão: a curadoria do admin continua por cima disso.
    ══════════════════════════════════════════════════════════════════════════ */
 
-export default function ReviewPopupModal({ userId, projectId, onClose }) {
+export default function ReviewPopupModal({ userId, projectId, onClose, onSubmitted }) {
   const [rating, setRating] = useState(0)
   const [hoverRating, setHoverRating] = useState(0)
   const [message, setMessage] = useState('')
@@ -35,6 +35,7 @@ export default function ReviewPopupModal({ userId, projectId, onClose }) {
     })
     if (error) { setStatus('error'); return }
     setStatus('done')
+    onSubmitted?.()
     setTimeout(onClose, 1400)
   }
 

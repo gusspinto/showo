@@ -872,12 +872,20 @@ const REVIEW_POPUP_SAFE_PATHS = ['/dashboard', '/explorar', '/mensagens']
 function ReviewPopupGate() {
   const { reviewPopupEligibleProjectId, markReviewPopupSeen, user } = useAuth()
   const { pathname } = useLocation()
-  if (!user?.id || !reviewPopupEligibleProjectId || !REVIEW_POPUP_SAFE_PATHS.includes(pathname)) return null
+  // Fechar com o X só esconde para esta sessão, não marca como "visto" na
+  // BD (15/12, pedido do Gustavo): antes, um dismiss sem responder era
+  // permanente, a mesma conta nunca mais via o pedido mesmo que só tivesse
+  // fechado por engano ou falta de tempo naquele momento. Só uma resposta
+  // submetida (ReviewPopupModal chama markReviewPopupSeen a seguir ao
+  // insert com sucesso) marca como visto para sempre.
+  const [dismissedThisSession, setDismissedThisSession] = useState(false)
+  if (!user?.id || !reviewPopupEligibleProjectId || dismissedThisSession || !REVIEW_POPUP_SAFE_PATHS.includes(pathname)) return null
   return (
     <ReviewPopupModal
       userId={user.id}
       projectId={reviewPopupEligibleProjectId}
-      onClose={markReviewPopupSeen}
+      onClose={() => setDismissedThisSession(true)}
+      onSubmitted={markReviewPopupSeen}
     />
   )
 }

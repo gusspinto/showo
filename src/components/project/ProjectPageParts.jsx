@@ -4,7 +4,7 @@
 // ScoreRing, Section, etc.) ficam todos aqui; o ProjectPage principal
 // importa de volta só o que a função principal ainda usa.
 
-import { useEffect, useState, useRef, useMemo, memo, lazy, Suspense } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, memo, lazy, Suspense } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabase'
 import { toWebP } from '../../lib/imageOptimize'
@@ -38,6 +38,8 @@ import { TargetIcon as Target } from '@solar-icons/react/bold/target'
 import { SettingsMinimalisticIcon as Wrench } from '@solar-icons/react/bold/settings-minimalistic'
 import { LightningIcon as Zap } from '@solar-icons/react/bold/lightning'
 import { GraphNewUpIcon as TrendingUp } from '@solar-icons/react/bold/graph-new-up'
+import { GraphDownNewIcon as TrendingDown } from '@solar-icons/react/bold/graph-down-new'
+import { ListIcon as ListBullets } from '@solar-icons/react/bold/list'
 import { CaseIcon as Briefcase } from '@solar-icons/react/bold/case'
 import { UsersGroupRoundedIcon as Users } from '@solar-icons/react/bold/users-group-rounded'
 import { RocketIcon as Rocket } from '@solar-icons/react/bold/rocket'
@@ -77,6 +79,7 @@ import { DangerTriangleIcon as AlertTriangle } from '@solar-icons/react/bold/dan
 import { UserIcon as User } from '@solar-icons/react/bold/user'
 import { PaintRollerIcon as Paintbrush } from '@solar-icons/react/bold/paint-roller'
 import { WindowFrameIcon as LayoutTemplate } from '@solar-icons/react/bold/window-frame'
+import { MaximizeSquareMinimalisticIcon as Square } from '@solar-icons/react/bold/maximize-square-minimalistic'
 
 // Colunas que quem não tem sessão tem grant para ler (065_security_hardening
 // + 089_anon_project_select_columns) — sem notas do professor. Autenticado
@@ -1291,6 +1294,8 @@ export const BLOCK_TYPES = [
   { type: 'github',  label: 'GitHub',        Icon: FileText,   desc: 'Card do repositório com linguagens' },
   { type: 'linkedin', label: 'LinkedIn',    Icon: User,       desc: 'Card do perfil LinkedIn' },
   { type: 'divider', label: 'Divisor',       Icon: Minus,      desc: 'Linha separadora de secções' },
+  { type: 'shape',   label: 'Forma',         Icon: Square,     desc: 'Elemento gráfico decorativo (círculo, retângulo)' },
+  { type: 'line',    label: 'Linha',         Icon: Minus,      desc: 'Linha decorativa livre, em qualquer posição' },
   { type: 'dbtable', label: 'Tabela de dados', Icon: Database, desc: 'Dados reais de uma tabela ligada, em direto' },
 ]
 
@@ -1300,12 +1305,15 @@ export function newBlock(type, posIndex = 0) {
     type, content: '', imageUrl: '', imageUrl2: '', imageUrl3: '',
     label: '', url: '', color: '', align: 'left', width: 'full',
     videoUrl: '',
-    stat1Value: '', stat1Label: '',
-    stat2Value: '', stat2Label: '',
-    stat3Value: '', stat3Label: '',
-    dividerStyle: 'solid',
+    stat1Value: '', stat1Label: '', stat1Diff: '',
+    stat2Value: '', stat2Label: '', stat2Diff: '',
+    stat3Value: '', stat3Label: '', stat3Diff: '',
+    diff: '', diffPeriod: '', // metric: diferença (+18%) + período de comparação (ex: "vs. mês anterior")
+    icon: '', // callout: aviso/ideia/sucesso/seta (ver CALLOUT_ICONS)
     cardTitle: '',
-    cardRows: [{ label: '', value: '' }, { label: '', value: '' }],
+    cardRows: [{ label: '', value: '', type: 'text' }, { label: '', value: '', type: 'text' }],
+    shapeKind: 'rect', shapeSize: 'md', // shape: forma decorativa (círculo/retângulo) + tamanho
+    lineOrientation: 'horizontal', lineLength: 'md', // line: linha decorativa livre (orientação + comprimento)
     // Position in the freeform canvas (% of canvas width/height) — staggered
     // so newly-added blocks don't all stack on top of each other at 0,0.
     pos: { x: 8 + (posIndex % 4) * 6, y: 8 + (posIndex % 5) * 10 },
@@ -1321,23 +1329,62 @@ export const BLOCK_ACCENT_COLORS = [
   { label: 'Cinza',   value: '#6b7280' },
 ]
 
+// Ícone do bloco Destaque (callout), pedido do Gustavo (17/12) para dar
+// significado real à caixa (aviso/ideia/sucesso), não só decoração.
+export const CALLOUT_ICONS = [
+  { key: 'warning', label: 'Aviso',   Icon: AlertTriangle },
+  { key: 'idea',    label: 'Ideia',   Icon: Lightbulb },
+  { key: 'success', label: 'Sucesso', Icon: CheckCircle },
+  { key: 'arrow',   label: 'Nota',    Icon: ArrowRight },
+]
+
+// Selo de diferença percentual para Métrica/Estatísticas (pedido do
+// Gustavo, 17/12), a pessoa escreve o texto livre (ex: "+18%", "-3",
+// "novo"), a seta e a cor saem só do sinal (+ ou -), sem cálculo nenhum.
+export function renderDiffBadge(diff) {
+  if (!diff) return null
+  const isNeg = diff.trim().startsWith('-')
+  const color = isNeg ? 'var(--color-error)' : 'var(--color-success)'
+  const Icon = isNeg ? TrendingDown : TrendingUp
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, fontWeight: 700, color, background: `${color}18`, borderRadius: 99, padding: '3px 8px' }}>
+      <Icon size={11} /> {diff}
+    </span>
+  )
+}
+
 // ── Preview style options ──────────────────────────────────────────────────────
+// Fallback de cada fonte (18/12): nunca uma palavra-chave genérica tipo
+// `cursive`/`fantasy`, que o browser resolve para uma fonte de sistema
+// qualquer (em muitos casos, um script itálico feio) sempre que o Google
+// Font correspondente falha a carregar (rede lenta, extensão de bloqueio
+// de anúncios/scripts, etc.) — causa real de "a fonte não muda tudo":
+// enquanto a fonte pedida não carrega (ou nunca chega a carregar), todo o
+// texto que devia mudar continua a mostrar esse fallback genérico, dando
+// a sensação de a mudança não ter pegado em nada.
 export const FONT_OPTIONS = [
-  { key: 'default',  label: 'Montserrat', css: 'Montserrat, sans-serif',    sample: 'Aa' },
-  { key: 'inter',    label: 'Inter',      css: 'Inter, sans-serif',          sample: 'Aa' },
-  { key: 'syne',     label: 'Syne',       css: 'Syne, sans-serif',           sample: 'Aa' },
-  { key: 'fredoka',  label: 'Fredoka',    css: '"Fredoka One", cursive',     sample: 'Aa' },
-  { key: 'mono',     label: 'Mono',       css: '"Courier New", monospace',   sample: 'Aa' },
-  { key: 'serif',    label: 'Serif',      css: 'Georgia, serif',             sample: 'Aa' },
+  { key: 'default',  label: 'Montserrat', css: 'Montserrat, system-ui, sans-serif',          sample: 'Aa' },
+  { key: 'inter',    label: 'Inter',      css: 'Inter, system-ui, sans-serif',                sample: 'Aa' },
+  { key: 'syne',     label: 'Syne',       css: 'Syne, system-ui, sans-serif',                 sample: 'Aa' },
+  { key: 'fredoka',  label: 'Fredoka',    css: '"Fredoka One", system-ui, sans-serif',        sample: 'Aa' },
+  { key: 'mono',     label: 'Mono',       css: '"Courier New", ui-monospace, monospace',      sample: 'Aa' },
+  { key: 'serif',    label: 'Serif',      css: 'Georgia, "Times New Roman", serif',           sample: 'Aa' },
 ]
 
 export const TITLE_FONT_OPTIONS = [
-  { key: 'croogla',  label: 'Croogla',  css: 'Croogla, sans-serif',                    sample: 'Aw' },
-  { key: 'syne',     label: 'Syne',     css: 'Syne, sans-serif',                        sample: 'Aw' },
-  { key: 'playfair', label: 'Playfair', css: '"Playfair Display", serif',               sample: 'Aw' },
-  { key: 'space',    label: 'Space',    css: '"Space Grotesk", sans-serif',              sample: 'Aw' },
-  { key: 'fredoka',  label: 'Fredoka',  css: '"Fredoka One", cursive',                  sample: 'Aw' },
-  { key: 'inter',    label: 'Inter',    css: 'Inter, sans-serif',                        sample: 'Aw' },
+  { key: 'croogla',  label: 'Croogla',  css: 'Croogla, system-ui, sans-serif',                    sample: 'Aw' },
+  { key: 'syne',     label: 'Syne',     css: 'Syne, system-ui, sans-serif',                        sample: 'Aw' },
+  { key: 'playfair', label: 'Playfair', css: '"Playfair Display", Georgia, serif',                 sample: 'Aw' },
+  { key: 'space',    label: 'Space',    css: '"Space Grotesk", system-ui, sans-serif',              sample: 'Aw' },
+  { key: 'fredoka',  label: 'Fredoka',  css: '"Fredoka One", system-ui, sans-serif',                sample: 'Aw' },
+  { key: 'inter',    label: 'Inter',    css: 'Inter, system-ui, sans-serif',                        sample: 'Aw' },
+  // Adicionadas 16/12 (pedido do Gustavo: mais fontes de exibição arrojadas,
+  // alavanca barata para cada projeto parecer diferente). Carregadas
+  // estaticamente em index.html, mesmo padrão das anteriores.
+  { key: 'bebas',    label: 'Bebas',    css: '"Bebas Neue", system-ui, sans-serif',                sample: 'Aw' },
+  { key: 'archivo',  label: 'Archivo',  css: '"Archivo Black", system-ui, sans-serif',             sample: 'Aw' },
+  { key: 'jetbrains',label: 'Mono',     css: '"JetBrains Mono", ui-monospace, monospace',          sample: 'Aw' },
+  { key: 'cormorant',label: 'Cormorant',css: '"Cormorant Garamond", Georgia, serif',               sample: 'Aw' },
 ]
 
 // Fonte livre do Google Fonts — nome sanitizado (só letras/números/espaço)
@@ -1386,6 +1433,17 @@ export const BG_OPTIONS = [
     previewGradient: 'linear-gradient(135deg, #f5f0e8 0%, #ece5d8 100%)' },
   { key: 'chalk',    label: 'Cinza',    bg: '#eff0f2', preview: '#eff0f2', isLight: true,
     previewGradient: 'linear-gradient(135deg, #eff0f2 0%, #e2e4e9 100%)' },
+  // Adicionados 16/12 (pedido do Gustavo: texturas/gradientes, não só cor
+  // sólida, para dar unicidade visual imediata sem exigir nada do
+  // utilizador). "aurora" anima a posição do gradiente via CSS (ver
+  // .pv-bg-aurora mais abaixo); "mesh" é um mesh gradient estático com
+  // vários radiais sobrepostos.
+  { key: 'aurora',   label: 'Aurora', animated: true,
+    bg: 'linear-gradient(120deg, #0a0520 0%, #1a0a3a 25%, #0a1f3a 50%, #0a2a2a 75%, #0a0520 100%)',
+    preview: '#1a0a3a', previewGradient: 'linear-gradient(135deg, #0a0520 0%, #1a0a3a 50%, #0a2a2a 100%)' },
+  { key: 'mesh',     label: 'Mesh',
+    bg: 'radial-gradient(at 15% 20%, rgba(120,60,220,0.35) 0, transparent 55%), radial-gradient(at 85% 15%, rgba(30,160,200,0.3) 0, transparent 55%), radial-gradient(at 50% 85%, rgba(220,70,120,0.25) 0, transparent 55%), #070912',
+    preview: '#2a1a40', previewGradient: 'linear-gradient(135deg, #3a1a5a 0%, #1a3a4a 50%, #4a1a30 100%)' },
 ]
 
 export function getVideoEmbedUrl(url) {
@@ -1420,45 +1478,165 @@ export function useDragBlocks(blocks, setBlocks) {
   return { onDragStart, onDragEnter, onDragEnd }
 }
 
-// ── Free-position drag for canvas mode — pointer-based, updates block.pos
-// (% of the canvas box) on move, commits to previewBlocks on release. ──
-export function useCanvasDrag(canvasRef, setPreviewBlocks) {
-  const draggingId = useRef(null)
-  const offset = useRef({ x: 0, y: 0 })
+// ── Free-position drag for canvas mode: pointer-based, updates an item's
+// pos (% of the canvas box) on move, commits on release. Generalized (16/12)
+// to drag either a custom block or a native section: the caller passes
+// `onMove(item, pos)` instead of us writing directly to previewBlocks, so
+// the same hook drives both kinds without knowing where each one's pos is
+// actually stored (previewBlocks for blocks, layoutOrder for sections). ──
+const CANVAS_DRAG_IGNORE_SELECTOR = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-drag]'
+const CANVAS_DRAG_THRESHOLD = 4
 
-  function onPointerDown(e, block) {
+function suppressClickOnce(e) {
+  e.preventDefault()
+  e.stopPropagation()
+}
+
+export function useCanvasDrag(canvasRef, onMove) {
+  const draggingItem = useRef(null)
+  const offset = useRef({ x: 0, y: 0 })
+  const pendingStart = useRef(null)
+  const started = useRef(false)
+  // Exposto para quem precisa de saber, em tempo real, se um card está a
+  // ser arrastado agora mesmo (18/12: a medição da altura do canvas usa
+  // isto para nunca recalcular a meio de um arrasto — ver mais abaixo).
+  const isDraggingRef = useRef(false)
+
+  // Um input/select real continua a bloquear o drag logo no pointerdown
+  // (escrever texto, focar um campo), mas um <a>/<button> que cobre o
+  // card inteiro — caso do card "Link ativo", que é um <a> de ponta a
+  // ponta — não pode: se saíssemos aqui, o card nunca teria um ponto
+  // clicável que não fosse "abrir o link", e o arrasto ficava impossível
+  // nele (17/12, causa real de outro card que "não dava"). Em vez disso
+  // deixamos o drag começar à mesma, e só quando o movimento passa o
+  // threshold — ou seja, é mesmo um arrasto, não um clique — é que
+  // suprimimos o click nativo que o <a>/<button> dispararia a seguir.
+  const ALWAYS_BLOCK_SELECTOR = 'input, textarea, select, [contenteditable="true"], [data-no-drag]'
+
+  function onPointerDown(e, item) {
     const canvas = canvasRef.current
     if (!canvas) return
-    e.preventDefault()
-    draggingId.current = block.id
-    const rect = canvas.getBoundingClientRect()
-    const curX = (block.pos?.x ?? 8) / 100 * rect.width
-    const curY = (block.pos?.y ?? 8) / 100 * rect.height
-    offset.current = { x: e.clientX - rect.left - curX, y: e.clientY - rect.top - curY }
+    if (e.target.closest(ALWAYS_BLOCK_SELECTOR)) return
+    const isInteractive = !!e.target.closest(CANVAS_DRAG_IGNORE_SELECTOR)
+    pendingStart.current = { item, startX: e.clientX, startY: e.clientY, isInteractive }
+    started.current = false
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', onPointerUp)
   }
 
+  function beginDrag(e) {
+    const canvas = canvasRef.current
+    const { item, isInteractive } = pendingStart.current
+    started.current = true
+    isDraggingRef.current = true
+    draggingItem.current = item
+    const rect = canvas.getBoundingClientRect()
+    const curX = (item.pos?.x ?? 8) / 100 * rect.width
+    const curY = (item.pos?.y ?? 8) / 100 * rect.height
+    offset.current = { x: e.clientX - rect.left - curX, y: e.clientY - rect.top - curY }
+    if (isInteractive) {
+      window.addEventListener('click', suppressClickOnce, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', suppressClickOnce, { capture: true }), 400)
+    }
+  }
+
   function onPointerMove(e) {
     const canvas = canvasRef.current
-    if (!canvas || draggingId.current === null) return
+    if (!canvas || !pendingStart.current) return
+    if (!started.current) {
+      const { startX, startY } = pendingStart.current
+      if (Math.abs(e.clientX - startX) < CANVAS_DRAG_THRESHOLD && Math.abs(e.clientY - startY) < CANVAS_DRAG_THRESHOLD) return
+      beginDrag(e)
+    }
+    e.preventDefault()
     const rect = canvas.getBoundingClientRect()
     let x = (e.clientX - rect.left - offset.current.x) / rect.width * 100
     let y = (e.clientY - rect.top - offset.current.y) / rect.height * 100
     x = Math.max(0, Math.min(92, x))
     y = Math.max(0, Math.min(92, y))
-    setPreviewBlocks(bs => bs.map(b => b.id === draggingId.current ? { ...b, pos: { x, y } } : b))
+    onMove(draggingItem.current, { x, y })
   }
 
   function onPointerUp() {
-    draggingId.current = null
+    draggingItem.current = null
+    pendingStart.current = null
+    started.current = false
+    isDraggingRef.current = false
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
     window.removeEventListener('pointercancel', onPointerUp)
   }
 
-  return { onPointerDown }
+  return { onPointerDown, isDraggingRef }
+}
+
+// Resize livre de um item do canvas (18/12, pedido do Gustavo: "resize do
+// projeto ou assim"). Cada item guarda o seu próprio {w,h} em px, à parte
+// da posição; sem tamanho guardado usa-se o maxCardWidth automático de
+// sempre. stopPropagation no pointerdown da pega impede o useCanvasDrag de
+// interpretar o mesmo gesto como um arrasto de posição.
+export function useCanvasResize(onResize) {
+  const dragging = useRef(null)
+  function onPointerDown(e, item, startSize, startRect) {
+    e.stopPropagation()
+    e.preventDefault()
+    dragging.current = {
+      item,
+      startX: e.clientX, startY: e.clientY,
+      startW: startSize?.w ?? startRect.width,
+      startH: startSize?.h ?? startRect.height,
+    }
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
+  }
+  function onPointerMove(e) {
+    if (!dragging.current) return
+    e.preventDefault()
+    const { item, startX, startY, startW, startH } = dragging.current
+    const w = Math.max(90, Math.min(650, Math.round(startW + (e.clientX - startX))))
+    const h = Math.max(50, Math.min(650, Math.round(startH + (e.clientY - startY))))
+    onResize(item, { w, h })
+  }
+  function onPointerUp() {
+    dragging.current = null
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
+  }
+  return { onResizePointerDown: onPointerDown }
+}
+
+// Resize manual da ALTURA DO PROJETO (canvas inteiro), pedido explícito do
+// Gustavo (18/12): "deixa estar uma coisa do resize no canto inferior
+// direito, em que me permite dar o resize do projeto". É uma pega à parte,
+// fora de qualquer card, para nunca se confundir com mover um bloco perto
+// do fundo — mover um bloco nunca mexe nisto, só esta pega mexe.
+function useCanvasHeightResize(onResize) {
+  const dragging = useRef(null)
+  function onPointerDown(e, startHeight) {
+    e.stopPropagation()
+    e.preventDefault()
+    dragging.current = { startY: e.clientY, startHeight }
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
+  }
+  function onPointerMove(e) {
+    if (!dragging.current) return
+    e.preventDefault()
+    const { startY, startHeight } = dragging.current
+    const h = Math.max(240, Math.round(startHeight + (e.clientY - startY)))
+    onResize(h)
+  }
+  function onPointerUp() {
+    dragging.current = null
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
+  }
+  return { onHeightResizePointerDown: onPointerDown }
 }
 
 // ── Public visitor view ────────────────────────────────────────────────────────
@@ -1848,7 +2026,124 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   }
   const [mediaEditKey, setMediaEditKey] = useState(null)
   const canvasRef = useRef(null)
-  const { onPointerDown: onCanvasPointerDown } = useCanvasDrag(canvasRef, setPreviewBlocks)
+  // Posição de secção fica numa chave própria (previewStyle.sectionPos),
+  // separada do layoutOrder: assim não depende de materializar o
+  // defaultLayout nem da ordem, só precisa de saber "esta secção está em
+  // x,y" (16/12, canvas livre a cobrir secções, não só blocos).
+  const updateCanvasItemPos = useCallback((item, pos) => {
+    if (item.kind === 'block') {
+      setPreviewBlocks(bs => bs.map(b => b.id === item.id ? { ...b, pos } : b))
+    } else {
+      setPreviewStyle(ps => ({ ...ps, sectionPos: { ...(ps.sectionPos || {}), [item.key]: pos } }))
+    }
+  }, [setPreviewBlocks, setPreviewStyle])
+  const { onPointerDown: onCanvasPointerDown, isDraggingRef: canvasIsDraggingRef } = useCanvasDrag(canvasRef, updateCanvasItemPos)
+  // Resize livre por item (18/12): mesmo esquema de chaves do updateCanvasItemPos,
+  // mas guarda {w,h} em vez de {x,y}.
+  const updateCanvasItemSize = useCallback((item, size) => {
+    if (item.kind === 'block') {
+      setPreviewBlocks(bs => bs.map(b => b.id === item.id ? { ...b, size } : b))
+    } else {
+      setPreviewStyle(ps => ({ ...ps, sectionSize: { ...(ps.sectionSize || {}), [item.key]: size } }))
+    }
+  }, [setPreviewBlocks, setPreviewStyle])
+  // Tamanho do texto por item (18/12, pedido do Gustavo: dar mais controlo
+  // por bloco). Guardado à parte do tamanho em px do card — um multiplicador
+  // (0.85 a 1.45), aplicado como transform: scale() ao conteúdo do item, não
+  // ao wrapper de posição/tamanho. Funciona em qualquer tipo de bloco/secção
+  // sem ter de tocar no font-size interno de cada um (muitos usam px fixo,
+  // não em/rem, por isso um multiplicador de font-size não chegava a todos).
+  const getItemTextScale = useCallback((item) => {
+    const v = item.kind === 'block' ? previewBlocks.find(b => b.id === item.id)?.textScale : previewStyle.sectionTextScale?.[item.key]
+    return v || 1
+  }, [previewBlocks, previewStyle.sectionTextScale])
+  const updateCanvasItemTextScale = useCallback((item, scale) => {
+    if (item.kind === 'block') {
+      setPreviewBlocks(bs => bs.map(b => b.id === item.id ? { ...b, textScale: scale } : b))
+    } else {
+      setPreviewStyle(ps => ({ ...ps, sectionTextScale: { ...(ps.sectionTextScale || {}), [item.key]: scale } }))
+    }
+  }, [setPreviewBlocks, setPreviewStyle])
+  const withTextScale = useCallback((item, node) => {
+    if (!node) return node
+    const scale = getItemTextScale(item)
+    if (scale === 1) return node
+    return <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: `${(100 / scale).toFixed(2)}%` }}>{node}</div>
+  }, [getItemTextScale])
+  const { onResizePointerDown } = useCanvasResize(updateCanvasItemSize)
+  // Altura do projeto (18/12, pedido explícito do Gustavo: "deixa estar uma
+  // coisa do resize no canto inferior direito, em que me permite dar o
+  // resize do projeto"). Guardada à parte de qualquer card, em
+  // previewStyle.canvasHeight (px). Só a pega própria do canto do canvas
+  // mexe nisto — mover um bloco, mesmo perto do fundo, nunca lhe toca,
+  // fica só limitado a essa altura (clamp de y% já existente no drag).
+  const updateCanvasHeight = useCallback((h) => {
+    setPreviewStyle(ps => ({ ...ps, canvasHeight: h }))
+  }, [setPreviewStyle])
+  const { onHeightResizePointerDown } = useCanvasHeightResize(updateCanvasHeight)
+  const manualCanvasHeight = previewStyle.canvasHeight || null
+  // Altura automática do canvas livre, só usada enquanto não há altura
+  // manual guardada: mede o fundo real do item mais baixo depois de cada
+  // render e usa isso como altura do contentor. Resolve o espaço vazio no
+  // final da página que uma fórmula a adivinhar (nº de itens * 130)
+  // deixava sempre que os itens não ocupavam a gama de % que ela assumia.
+  // canvasItemYRef guarda o y% (vindo do estado, não do DOM) de cada item
+  // no render mais recente, escrito ao mesmo tempo que cada item é
+  // desenhado (ver "canvasItemYRef.current[thisKey] = pos.y" mais abaixo).
+  const canvasItemYRef = useRef({})
+  const [canvasMeasuredHeight, setCanvasMeasuredHeight] = useState(0)
+  useLayoutEffect(() => {
+    const el = canvasRef.current
+    // Com altura manual definida, não há nada a medir: o contentor usa
+    // sempre esse valor fixo, e não se liga nenhum ResizeObserver —
+    // menos trabalho a cada render, e elimina de vez a causa do "trr"
+    // (recalcular e re-aplicar a altura a meio de um arrasto).
+    if (!el || manualCanvasHeight) return
+    // Cálculo direto, nunca por realimentação (18/12: a 1ª versão lia o
+    // offsetTop/offsetHeight real do DOM, que já inclui o top em % da
+    // ALTURA ATUAL do contentor — mudar a altura muda o offsetTop, que
+    // volta a mudar a altura calculada, um ciclo que só converge devagar
+    // (fator ~y/100, perto de 1 para itens no fundo) e disparava
+    // "Maximum update depth exceeded" do React em produção. Em vez disso:
+    // a altura intrínseca de cada item (offsetHeight) não depende da
+    // altura do contentor (só a posição top é que é %), e o y vem do
+    // estado (canvasItemYRef), nunca do DOM — por isso dá para calcular a
+    // altura certa numa só vez, sem qualquer ciclo.
+    const measure = () => {
+      // Nunca remedir a meio de um arrasto: ligar isto ao fundo real do
+      // DOM enquanto um card se move é a outra causa do engasgo ao
+      // arrastar (cada pointermove forçava reflow + possível novo
+      // render), para além de nunca ser preciso (só interessa depois de
+      // soltar o card).
+      if (canvasIsDraggingRef.current) return
+      let required = 0
+      el.querySelectorAll('[data-canvas-key]').forEach(child => {
+        const key = child.getAttribute('data-canvas-key')
+        const y = Math.min(canvasItemYRef.current[key] ?? 8, 92)
+        const h = child.offsetHeight
+        const neededForThis = h / (1 - y / 100)
+        if (neededForThis > required) required = neededForThis
+      })
+      setCanvasMeasuredHeight(prev => (Math.abs(prev - required) > 4 ? required : prev))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    el.querySelectorAll('[data-canvas-key]').forEach(c => ro.observe(c))
+    return () => ro.disconnect()
+  })
+  // Localizar um card no canvas livre: pode estar empilhado por cima de
+  // outro (dois itens sem posição caem perto um do outro), por isso um
+  // botão "ir lá" na lista é a única forma fiável de o encontrar, em vez
+  // de caçar visualmente (17/12, pedido do Gustavo). Usa o data-canvas-key
+  // já escrito em cada item do canvas para o achar sem recalcular posições.
+  const [highlightCanvasKey, setHighlightCanvasKey] = useState(null)
+  const locateCanvasItem = useCallback((key) => {
+    const el = document.querySelector(`[data-canvas-key="${CSS.escape(key)}"]`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setHighlightCanvasKey(key)
+    setTimeout(() => setHighlightCanvasKey(k => (k === key ? null : k)), 1800)
+  }, [])
 
   // Camouflage feedback FAB when workspace is active
   useEffect(() => {
@@ -1907,6 +2202,10 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   // page opts into 760 explicitly. Kept reactive so the panel switches sidebar ↔
   // bottom-sheet on resize/rotate. (See lib/useIsMobile.)
   const isDesktop = !useIsMobile(759)
+  // Posição livre só existe em ecrã largo (16/12, decisão com o Gustavo):
+  // no mobile o canvas é ignorado e tudo volta ao fluxo normal, empilhado
+  // por layoutOrder, como antes de ligar o toggle.
+  const canvasActive = previewStyle.canvasMode && isDesktop
   // Sidebar de provas (GitHub + Ficheiros) — larga o suficiente para não
   // espremer a coluna principal (860px) contra ela; abaixo disto o conteúdo
   // volta a empilhar-se, como sempre foi.
@@ -2037,6 +2336,13 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   const contentMaxWidth = (CONTENT_WIDTHS.find(w => w.key === (previewStyle.contentWidth || 'default')) || CONTENT_WIDTHS[1]).width
   const selectedBg        = BG_OPTIONS.find(b => b.key === (previewStyle.bg || 'default')) || BG_OPTIONS[0]
   const resolvedBg        = usingCustomBg ? customBg : (selectedBg.bg || 'var(--color-bg)')
+  const bgIsAnimated      = !usingCustomBg && !!selectedBg.animated
+  const bgNoiseOn         = !!previewStyle.bgNoise
+  // Densidade: controla só o espaço ENTRE secções (pv-story gap), não o
+  // padding interno de cada card — mudança de "sensação" barata e segura,
+  // sem mexer no resto do layout (16/12, pedido do Gustavo).
+  const DENSITY_GAP = { compact: 18, default: 32, spacious: 52 }
+  const storyGap = DENSITY_GAP[previewStyle.density] ?? DENSITY_GAP.default
   // Cor final do título, corrigida para ter contraste com o fundo do hero —
   // as paletas e o degradê usam tons escuros de propósito para os brilhos por
   // trás, mas como texto direto isso podia ficar ilegível (ex: "Carmim" sobre
@@ -2087,7 +2393,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   // mesma lógica que já existia nos botões da aba "Blocos" — isto é só uma
   // segunda forma de lá chegar, não uma segunda fonte de verdade.
   const [selectedItem, setSelectedItem] = useState(null)
-  const itemKey = (item) => item.kind === 'block' ? `block:${item.id}` : `section:${item.key}`
+  const itemKey = (item) => item.kind === 'block' ? `block:${item.id}` : `${item.kind}:${item.key}`
   const defaultLayoutOrder = [
     ...orderedSections.map(key => ({ kind: 'section', key })),
     ...previewBlocks.map(b => ({ kind: 'block', id: b.id })),
@@ -2244,10 +2550,35 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
   const showProofSidebar = (previewStyle.proofLayout === 'sidebar') && hasRoomForProofSidebar && !deviceMaxWidth
 
   return (
-    <div className="pv-outer" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', background: resolvedBg, '--pv-accent-1': hero.c1 || 'var(--color-primary)', '--pv-accent-2': hero.c2 || 'var(--color-primary)' }}>
+    <div
+      className={`pv-outer${bgIsAnimated ? ' pv-bg-aurora' : ''}${bgNoiseOn ? ' pv-bg-noise' : ''}`}
+      style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', background: resolvedBg, '--pv-accent-1': hero.c1 || 'var(--color-primary)', '--pv-accent-2': hero.c2 || 'var(--color-primary)' }}
+    >
 
       {/* ── Card style + preview theme scoped CSS ── */}
       <style>{`
+        /* Sem isto, o Chrome inicia o seu próprio drag nativo (HTML5 DnD)
+           ao arrastar um <a>/<img> — e um card do canvas livre pode ser,
+           por inteiro, um link (ex. "Link ativo") ou conter imagens. O
+           drag nativo do browser rouba o ponteiro a meio do gesto e os
+           eventos pointermove do nosso hook param de chegar, fazendo o
+           card parecer preso a meio do arrasto (17/12, causa real de
+           outro card que "não dava": não falhava ao início, parava a
+           meio). Só desliga dentro do canvas, nunca na preview pública. */
+        [data-canvas-key] a, [data-canvas-key] img {
+          -webkit-user-drag: none;
+          user-drag: none;
+        }
+        /* Resize livre (18/12): sem isto, dar altura a um item deixava um
+           espaço vazio por baixo do cartão (a altura ia para o wrapper,
+           mas o conteúdo ficava só com a sua altura natural, no topo),
+           parecia um bug visual mesmo sem ser. O cartão passa a esticar
+           sempre até ao fundo do wrapper quando há um tamanho guardado. */
+        [data-canvas-key].has-saved-size > .pv-section-card,
+        [data-canvas-key].has-saved-size > .proj-card {
+          height: 100% !important;
+          box-sizing: border-box;
+        }
         /* Card style applies to BOTH owner-view cards AND preview section cards */
         [data-pv-cs="flat"] .proj-card,
         [data-pv-cs="flat"] .pv-section-card {
@@ -2285,6 +2616,48 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           padding-left: 0 !important;
           padding-right: 0 !important;
         }
+        /* Adicionadas 16/12 (pedido do Gustavo: mais formas de card, barato
+           de fazer porque só muda border-radius por cima do que já existe). */
+        [data-pv-cs="sharp"] .proj-card,
+        [data-pv-cs="sharp"] .pv-section-card {
+          border-radius: 0 !important;
+        }
+        [data-pv-cs="organic"] .proj-card,
+        [data-pv-cs="organic"] .pv-section-card {
+          border-radius: 28px !important;
+        }
+        /* Fundo animado (Aurora): desloca a posição do gradiente devagar,
+           dá sensação de movimento sem nenhum JS. */
+        .pv-bg-aurora {
+          background-size: 300% 300% !important;
+          animation: pv-aurora-shift 22s ease-in-out infinite;
+        }
+        @keyframes pv-aurora-shift {
+          0%   { background-position: 0% 50%; }
+          50%  { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        /* Grão (textura de ruído): camada fixa por cima do fundo, não
+           bloqueia cliques (pointer-events: none), independente de que
+           fundo esteja escolhido. */
+        .pv-bg-noise::before {
+          content: '';
+          position: fixed; inset: 0; z-index: 1; pointer-events: none;
+          opacity: 0.05; mix-blend-mode: overlay;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+        /* Cards de prova (API, Ficheiros) só sabem se têm conteúdo depois
+           do próprio fetch (17/12); em canvas mode entram sempre como item
+           arrastável, e desaparecem sozinhos quando o componente interno
+           decide não ter nada a mostrar. Sem o :has() abaixo, só o
+           conteúdo desaparecia (pv-proof-wrap:empty) — o wrapper do
+           canvas à volta (posição absoluta) e a sua pega de resize
+           continuavam a existir, vazios e invisíveis mas clicáveis e
+           arrastáveis, um "fantasma" solto no meio do canvas sem nenhum
+           conteúdo visível (18/12, reportado pelo Gustavo como "uma linha
+           perdida" no projeto real dele). */
+        .pv-proof-wrap:empty { display: none; }
+        [data-canvas-key]:has(> .pv-proof-wrap:empty) { display: none; }
         [data-pv-theme="dark"] {
           --c-bg:#060c18; --c-bg-alt:#111c32; --c-card:#152030; --c-card-hover:#1c2d44;
           --c-border:#1e3050; --c-border-bright:#2a4275; --c-muted:#7d93b0;
@@ -3078,6 +3451,77 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   </div>
                 )}
 
+                {(() => {
+                  const selScale = getItemTextScale(selItemObj)
+                  const TEXT_SCALE_OPTIONS = [
+                    { v: 0.85, label: 'P' },
+                    { v: 1,    label: 'M' },
+                    { v: 1.2,  label: 'G' },
+                    { v: 1.45, label: 'XG' },
+                  ]
+                  return (
+                    <div style={wsGroup}>
+                      <div style={wsGroupLabel}>Tamanho do texto</div>
+                      <div style={{ display: 'flex', background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 9, padding: 3, gap: 2 }}>
+                        {TEXT_SCALE_OPTIONS.map(opt => (
+                          <button
+                            key={opt.v}
+                            onClick={() => updateCanvasItemTextScale(selItemObj, opt.v === 1 ? undefined : opt.v)}
+                            style={{
+                              flex: 1, textAlign: 'center', fontSize: 12, fontWeight: 700, padding: '7px', borderRadius: 7, cursor: 'pointer', fontFamily: 'inherit', border: 'none',
+                              background: selScale === opt.v ? 'var(--color-surface-hover)' : 'transparent',
+                              color: selScale === opt.v ? 'var(--color-text)' : 'var(--color-text-secondary)',
+                            }}
+                          >{opt.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
+
+                {previewStyle.canvasMode && (() => {
+                  const selSize = isBlock ? block?.size : previewStyle.sectionSize?.[selId]
+                  return (
+                    <div style={wsGroup}>
+                      <div style={wsGroupLabel}>Tamanho (posição livre)</div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <span style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)', fontWeight: 600 }}>Largura (px)</span>
+                          <input
+                            type="number" min={90} max={650}
+                            value={selSize?.w ?? ''}
+                            placeholder="auto"
+                            onChange={e => {
+                              const w = e.target.value === '' ? undefined : Math.max(90, Math.min(650, Number(e.target.value)))
+                              updateCanvasItemSize(selItemObj, { w, h: selSize?.h })
+                            }}
+                            style={{ width: '100%', fontSize: 13, fontWeight: 600, padding: '8px 9px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)', fontFamily: 'inherit' }}
+                          />
+                        </label>
+                        <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <span style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)', fontWeight: 600 }}>Altura (px)</span>
+                          <input
+                            type="number" min={50} max={650}
+                            value={selSize?.h ?? ''}
+                            placeholder="auto"
+                            onChange={e => {
+                              const h = e.target.value === '' ? undefined : Math.max(50, Math.min(650, Number(e.target.value)))
+                              updateCanvasItemSize(selItemObj, { w: selSize?.w, h })
+                            }}
+                            style={{ width: '100%', fontSize: 13, fontWeight: 600, padding: '8px 9px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)', fontFamily: 'inherit' }}
+                          />
+                        </label>
+                      </div>
+                      {selSize?.w || selSize?.h ? (
+                        <button
+                          onClick={() => updateCanvasItemSize(selItemObj, undefined)}
+                          style={{ textAlign: 'center', fontSize: 11.5, fontWeight: 700, padding: '7px', borderRadius: 'var(--radius-sm)', background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', cursor: 'pointer', fontFamily: 'inherit' }}
+                        >Repor tamanho automático</button>
+                      ) : null}
+                    </div>
+                  )
+                })()}
+
                 <div style={wsGroup}>
                   <div style={wsGroupLabel}>Posição na página</div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -3284,6 +3728,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       ? customBg.toUpperCase()
                       : (BG_OPTIONS.find(b => b.key === (previewStyle.bg || 'default')) || BG_OPTIONS[0]).label}
                   </div>
+                  {/* Grão: textura leve por cima de qualquer fundo, independente
+                      da cor/gradiente escolhido (16/12, pedido do Gustavo). */}
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={bgNoiseOn}
+                      onChange={e => setPreviewStyle(ps => ({ ...ps, bgNoise: e.target.checked }))}
+                    />
+                    Grão sobre o fundo
+                  </label>
                 </div>
               </div>
 
@@ -3548,6 +4002,8 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     { key: 'elevated',        label: 'Elevado',   desc: 'Com sombra'     },
                     { key: 'outline-gradient',label: 'Gradiente', desc: 'Borda em cor'   },
                     { key: 'minimal',         label: 'Mínimo',    desc: 'Sem caixa'      },
+                    { key: 'sharp',           label: 'Reto',      desc: 'Cantos a 90°'   },
+                    { key: 'organic',         label: 'Orgânico',  desc: 'Cantos bem redondos' },
                   ].map(c => {
                     const isSel = (previewStyle.cardStyle || 'glass') === c.key
                     return (
@@ -3580,6 +4036,30 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)', transition: 'all 0.12s',
                         }}
                       >{w.label}</button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Group: Espaçamento entre secções — muda só o gap do pv-story,
+                  não o padding interno dos cards (16/12, pedido do Gustavo). */}
+              <div style={wsGroup}>
+                <div style={wsGroupLabel}>Espaçamento</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {[
+                    { key: 'compact',  label: 'Compacto'  },
+                    { key: 'default',  label: 'Normal'    },
+                    { key: 'spacious', label: 'Espaçoso'  },
+                  ].map(d => {
+                    const isSel = (previewStyle.density || 'default') === d.key
+                    return (
+                      <button key={d.key} onClick={() => setPreviewStyle(ps => ({ ...ps, density: d.key }))}
+                        style={{
+                          flex: 1, padding: '9px 4px', borderRadius: 9, cursor: 'pointer', textAlign: 'center',
+                          ...wsOptStyle(isSel),
+                          fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)', transition: 'all 0.12s',
+                        }}
+                      >{d.label}</button>
                     )
                   })}
                 </div>
@@ -3684,7 +4164,32 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   📐 Posição livre
                 </div>
                 <button
-                  onClick={() => setPreviewStyle(ps => ({ ...ps, canvasMode: !ps.canvasMode }))}
+                  onClick={() => setPreviewStyle(ps => {
+                    const turningOn = !ps.canvasMode
+                    if (!turningOn) return { ...ps, canvasMode: false }
+                    // Ao ligar pela primeira vez, as secções sem posição
+                    // preenchem o canvas todo numa grelha a 2-3 colunas
+                    // (nunca uma única coluna vertical: isso deixava metade
+                    // do canvas vazio), para nenhum projeto já customizado
+                    // (preview_style existente) ficar com conteúdo
+                    // sobreposto, invisível ou encolhido a uma tira ao
+                    // ativar o canvas livre (16/12, decisão com o Gustavo).
+                    const sectionItems = layoutDisplay.filter(item => item.kind === 'section')
+                    const existingPos = ps.sectionPos || {}
+                    const cols = sectionItems.length >= 6 ? 3 : sectionItems.length >= 2 ? 2 : 1
+                    const rows = Math.max(Math.ceil(sectionItems.length / cols), 1)
+                    const nextSectionPos = { ...existingPos }
+                    sectionItems.forEach((item, idx) => {
+                      if (nextSectionPos[item.key]) return
+                      const col = idx % cols
+                      const row = Math.floor(idx / cols)
+                      nextSectionPos[item.key] = {
+                        x: 4 + col * (88 / cols),
+                        y: rows > 1 ? Math.min(85, (row / rows) * 85) : 8,
+                      }
+                    })
+                    return { ...ps, canvasMode: true, sectionPos: nextSectionPos }
+                  })}
                   style={{
                     width: 38, height: 22, minWidth: 38, minHeight: 22, borderRadius: 99, flexShrink: 0,
                     background: previewStyle.canvasMode ? 'var(--color-primary)' : 'var(--color-border)',
@@ -3699,6 +4204,15 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   }} />
                 </button>
               </div>
+              {previewStyle.canvasMode && previewStyle.canvasHeight && (
+                <div style={{ padding: '0 14px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ fontSize: 10.5, color: 'var(--color-text-tertiary)' }}>Altura do projeto fixa ({Math.round(previewStyle.canvasHeight)}px)</div>
+                  <button
+                    onClick={() => setPreviewStyle(ps => { const { canvasHeight, ...rest } = ps; return rest })}
+                    style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                  >Repor automático</button>
+                </div>
+              )}
 
               {/* Lista única reordenável: adicionar bloco + secções nativas +
                   blocos personalizados. O picker de blocos vai aqui dentro
@@ -3745,9 +4259,9 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 <p style={{ margin: '0 0 12px', fontSize: 11, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
                   Arrasta o ≡ para reordenar. Toca em <Eye size={10} style={{ verticalAlign: 'middle' }} /> para ocultar uma secção.
                 </p>
-                {previewStyle.canvasMode && previewBlocks.length > 0 && (
+                {previewStyle.canvasMode && (
                   <div style={{ margin: '0 0 10px', padding: '6px 10px', borderRadius: 8, background: 'rgba(255,180,0,0.1)', border: '1px solid rgba(255,180,0,0.25)', fontSize: 11, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-                    ⚠️ <strong>Posição livre</strong> está ativa — os blocos flutuam livremente e não seguem esta ordem.
+                    ⚠️ <strong>Posição livre</strong> está ativa: secções e blocos flutuam livremente e não seguem esta ordem. Arrasta-os diretamente no projeto.
                   </div>
                 )}
                 <div ref={layoutListRef} style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -3759,7 +4273,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                   const BtIcon = bt.Icon
                   const isDragTarget = dragOverSectionIdx === idx
                   const accentColor = block.color || 'var(--color-primary)'
-                  const hasText = ['heading','note','quote','callout','metric','stats'].includes(block.type)
+                  const hasText = ['heading','note','quote','callout','metric','stats','card'].includes(block.type)
                   return (
                     <div key={block.id} data-layout-idx={idx}
                       style={{
@@ -3780,6 +4294,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           <BtIcon size={10} color={accentColor} />
                         </div>
                         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text)', flex: 1 }}>{bt.label}</span>
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => locateCanvasItem(itemKey(item))} title="Localizar no canvas"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Target size={12} /></button>
+                        )}
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => setSelectedItem(itemKey(item))} title="Ajustar tamanho"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Square size={12} /></button>
+                        )}
                         <button onClick={() => {
                             setPreviewBlocks(bs => bs.filter(b => b.id !== block.id))
                             setPreviewStyle(ps => ps.layoutOrder?.length
@@ -3795,10 +4319,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       {/* Block content inputs */}
                       {block.type === 'heading' && <input value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Título da secção..." style={wsInputNew} />}
                       {block.type === 'note' && <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="A tua mensagem para quem visita..." rows={2} style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }} />}
-                      {block.type === 'quote' && <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Frase ou citação marcante..." rows={2} style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }} />}
+                      {block.type === 'quote' && (<>
+                        <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Frase ou citação marcante..." rows={2} style={{ ...wsInputNew, marginBottom: 5, resize: 'vertical', lineHeight: 1.5 }} />
+                        <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Autor / fonte (opcional, ex: Maria Silva)" style={wsInputNew} />
+                      </>)}
                       {block.type === 'callout' && (<>
                         <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Título (opcional)" style={{ ...wsInputNew, marginBottom: 5 }} />
-                        <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Conteúdo do destaque..." rows={2} style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }} />
+                        <textarea value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Conteúdo do destaque..." rows={2} style={{ ...wsInputNew, marginBottom: 5, resize: 'vertical', lineHeight: 1.5 }} />
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          {CALLOUT_ICONS.map(ci => (
+                            <button key={ci.key} title={ci.label} onClick={() => upd(block.id, 'icon', block.icon === ci.key ? '' : ci.key)}
+                              style={{
+                                width: 30, height: 30, borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                background: block.icon === ci.key ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                border: `1px solid ${block.icon === ci.key ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                color: block.icon === ci.key ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                              }}
+                            ><ci.Icon size={14} /></button>
+                          ))}
+                        </div>
                       </>)}
                       {block.type === 'link' && (<>
                         <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Texto (ex: Ver demo)" style={{ ...wsInputNew, marginBottom: 5 }} />
@@ -3821,7 +4360,11 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       </>)}
                       {block.type === 'metric' && (<>
                         <input value={block.label || ''} onChange={e => upd(block.id, 'label', e.target.value)} placeholder="Valor (ex: 2.500)" style={{ ...wsInputNew, marginBottom: 5, fontWeight: 800 }} />
-                        <input value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Descrição" style={wsInputNew} />
+                        <input value={block.content || ''} onChange={e => upd(block.id, 'content', e.target.value)} placeholder="Descrição" style={{ ...wsInputNew, marginBottom: 5 }} />
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <input value={block.diff || ''} onChange={e => upd(block.id, 'diff', e.target.value)} placeholder="Diferença (ex: +18%)" style={{ ...wsInputNew, flex: '0 0 46%' }} />
+                          <input value={block.diffPeriod || ''} onChange={e => upd(block.id, 'diffPeriod', e.target.value)} placeholder="vs. mês anterior" style={{ ...wsInputNew, flex: 1 }} />
+                        </div>
                       </>)}
                       {block.type === 'image' && (<>
                         <div style={{ display: 'flex', gap: 5, marginBottom: 5 }}>
@@ -3840,11 +4383,14 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                       </>)}
                       {block.type === 'video' && <input value={block.videoUrl || ''} onChange={e => upd(block.id, 'videoUrl', e.target.value)} placeholder="URL do YouTube ou Vimeo..." style={wsInputNew} />}
                       {block.type === 'stats' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           {[1,2,3].map(n => (
-                            <div key={n} style={{ display: 'flex', gap: 4 }}>
-                              <input value={block[`stat${n}Value`] || ''} onChange={e => upd(block.id, `stat${n}Value`, e.target.value)} placeholder={`Valor ${n}`} style={{ ...wsInputNew, flex: '0 0 40%', fontWeight: 800 }} />
-                              <input value={block[`stat${n}Label`] || ''} onChange={e => upd(block.id, `stat${n}Label`, e.target.value)} placeholder={`Desc. ${n}`} style={{ ...wsInputNew, flex: 1 }} />
+                            <div key={n} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <input value={block[`stat${n}Value`] || ''} onChange={e => upd(block.id, `stat${n}Value`, e.target.value)} placeholder={`Valor ${n}`} style={{ ...wsInputNew, flex: '0 0 40%', fontWeight: 800 }} />
+                                <input value={block[`stat${n}Label`] || ''} onChange={e => upd(block.id, `stat${n}Label`, e.target.value)} placeholder={`Desc. ${n}`} style={{ ...wsInputNew, flex: 1 }} />
+                              </div>
+                              <input value={block[`stat${n}Diff`] || ''} onChange={e => upd(block.id, `stat${n}Diff`, e.target.value)} placeholder={`Diferença ${n} (ex: +12%, opcional)`} style={{ ...wsInputNew, fontSize: 11 }} />
                             </div>
                           ))}
                         </div>
@@ -3854,35 +4400,63 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                         <input value={block.url || ''} onChange={e => upd(block.id, 'url', e.target.value)} placeholder="URL de destino (https://...)" style={wsInputNew} />
                       </>)}
                       {block.type === 'card' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <input value={block.cardTitle || ''} onChange={e => upd(block.id, 'cardTitle', e.target.value)} placeholder="Título do card (opcional)" style={{ ...wsInputNew, fontWeight: 700 }} />
-                          {(block.cardRows || []).map((row, i) => (
-                            <div key={i} style={{ display: 'flex', gap: 4 }}>
-                              <input
-                                value={row.label}
-                                onChange={e => {
-                                  const rows = [...block.cardRows]; rows[i] = { ...rows[i], label: e.target.value }
-                                  upd(block.id, 'cardRows', rows)
-                                }}
-                                placeholder="Ex: Idade" style={{ ...wsInputNew, flex: '0 0 42%' }}
-                              />
-                              <input
-                                value={row.value}
-                                onChange={e => {
-                                  const rows = [...block.cardRows]; rows[i] = { ...rows[i], value: e.target.value }
-                                  upd(block.id, 'cardRows', rows)
-                                }}
-                                placeholder="Ex: 17 anos" style={{ ...wsInputNew, flex: 1 }}
-                              />
-                              <button
-                                onClick={() => upd(block.id, 'cardRows', block.cardRows.filter((_, ri) => ri !== i))}
-                                className="icon-btn-ghost"
-                              ><X size={13} /></button>
+                          {(block.cardRows || []).map((row, i) => {
+                            const rowType = row.type === 'list' ? 'list' : 'text'
+                            return (
+                            <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '6px', background: 'var(--color-bg)', borderRadius: 8, border: '1px solid var(--color-border)' }}>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <input
+                                  value={row.label}
+                                  onChange={e => {
+                                    const rows = [...block.cardRows]; rows[i] = { ...rows[i], label: e.target.value }
+                                    upd(block.id, 'cardRows', rows)
+                                  }}
+                                  placeholder={rowType === 'list' ? 'Ex: Responsabilidades' : 'Ex: Idade'} style={{ ...wsInputNew, flex: 1 }}
+                                />
+                                {[{ val: 'text', Icon: Type, title: 'Texto' }, { val: 'list', Icon: ListBullets, title: 'Lista' }].map(t => (
+                                  <button key={t.val} title={t.title}
+                                    onClick={() => { const rows = [...block.cardRows]; rows[i] = { ...rows[i], type: t.val }; upd(block.id, 'cardRows', rows) }}
+                                    style={{
+                                      width: 28, height: 28, flexShrink: 0, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                      background: rowType === t.val ? 'var(--color-primary-subtle)' : 'transparent',
+                                      border: `1px solid ${rowType === t.val ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                      color: rowType === t.val ? 'var(--color-primary)' : 'var(--color-text-tertiary)',
+                                    }}
+                                  ><t.Icon size={12} /></button>
+                                ))}
+                                <button
+                                  onClick={() => upd(block.id, 'cardRows', block.cardRows.filter((_, ri) => ri !== i))}
+                                  className="icon-btn-ghost"
+                                ><X size={13} /></button>
+                              </div>
+                              {rowType === 'list' ? (
+                                <textarea
+                                  value={row.value}
+                                  onChange={e => {
+                                    const rows = [...block.cardRows]; rows[i] = { ...rows[i], value: e.target.value }
+                                    upd(block.id, 'cardRows', rows)
+                                  }}
+                                  placeholder={'Uma linha por ponto, ex:\nFazer X\nFazer Y'} rows={3}
+                                  style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }}
+                                />
+                              ) : (
+                                <textarea
+                                  value={row.value}
+                                  onChange={e => {
+                                    const rows = [...block.cardRows]; rows[i] = { ...rows[i], value: e.target.value }
+                                    upd(block.id, 'cardRows', rows)
+                                  }}
+                                  placeholder="Ex: 17 anos" rows={1}
+                                  style={{ ...wsInputNew, resize: 'vertical', lineHeight: 1.5 }}
+                                />
+                              )}
                             </div>
-                          ))}
+                          )})}
                           {(block.cardRows || []).length < 6 && (
                             <button
-                              onClick={() => upd(block.id, 'cardRows', [...(block.cardRows || []), { label: '', value: '' }])}
+                              onClick={() => upd(block.id, 'cardRows', [...(block.cardRows || []), { label: '', value: '', type: 'text' }])}
                               style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 600, color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 0', fontFamily: 'inherit' }}
                             >+ Adicionar linha</button>
                           )}
@@ -3901,6 +4475,66 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                               }}
                             >{s.charAt(0).toUpperCase() + s.slice(1)}</button>
                           ))}
+                        </div>
+                      )}
+                      {block.type === 'shape' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'rect', l: 'Retângulo' }, { v: 'circle', l: 'Círculo' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'shapeKind', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.shapeKind || 'rect') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.shapeKind || 'rect') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.shapeKind || 'rect') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'sm', l: 'Pequeno' }, { v: 'md', l: 'Médio' }, { v: 'lg', l: 'Grande' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'shapeSize', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.shapeSize || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.shapeSize || 'md') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.shapeSize || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {block.type === 'line' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'horizontal', l: 'Horizontal' }, { v: 'vertical', l: 'Vertical' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'lineOrientation', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.lineOrientation || 'horizontal') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.lineOrientation || 'horizontal') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.lineOrientation || 'horizontal') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', gap: 3 }}>
+                            {[{ v: 'sm', l: 'Curta' }, { v: 'md', l: 'Média' }, { v: 'lg', l: 'Longa' }].map(o => (
+                              <button key={o.v} onClick={() => upd(block.id, 'lineLength', o.v)}
+                                style={{
+                                  flex: 1, padding: '5px 0', borderRadius: 6, cursor: 'pointer',
+                                  border: `1px solid ${(block.lineLength || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                  background: (block.lineLength || 'md') === o.v ? 'var(--color-primary-subtle)' : 'var(--color-bg)',
+                                  color: (block.lineLength || 'md') === o.v ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                  fontSize: 10, fontWeight: 700, fontFamily: 'inherit',
+                                }}
+                              >{o.l}</button>
+                            ))}
+                          </div>
                         </div>
                       )}
                       {block.type === 'dbtable' && (
@@ -4009,6 +4643,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                           {s.label}
                         </span>
                         {!hasContent && <span style={{ fontSize: 9, color: 'var(--color-text-secondary)', fontWeight: 600, background: 'var(--color-bg-alt)', border: '1px solid var(--color-border)', borderRadius: 4, padding: '1px 5px' }}>vazio</span>}
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => locateCanvasItem(itemKey({ kind: 'section', key }))} title="Localizar no canvas"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Target size={12} /></button>
+                        )}
+                        {previewStyle.canvasMode && (
+                          <button onClick={() => setSelectedItem(itemKey({ kind: 'section', key }))} title="Ajustar tamanho"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                          ><Square size={12} /></button>
+                        )}
                         <button
                           onClick={() => {
                             const newHidden = new Set(hidden)
@@ -4089,6 +4733,33 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     )
                 })}
                 </div>
+                {previewStyle.canvasMode && (() => {
+                  const proofRows = [
+                    { key: 'liveproof', label: 'Link ativo', show: !!project?.portfolio_url },
+                    { key: 'github', label: 'GitHub', show: !!project?.github_stats?.commits && !project?.preview_style?.githubHidden },
+                    { key: 'api', label: 'Integração API', show: true },
+                    { key: 'attachments', label: 'Ficheiros', show: true },
+                  ].filter(r => r.show)
+                  if (proofRows.length === 0) return null
+                  return (
+                    <div style={{ marginTop: 14 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>Cards de prova</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                        {proofRows.map(row => (
+                          <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--color-bg-alt)', border: '1px solid var(--color-border)', borderRadius: 10, padding: '8px 10px' }}>
+                            <span style={{ fontSize: 12, fontWeight: 600, flex: 1, color: 'var(--color-text)' }}>{row.label}</span>
+                            <button onClick={() => locateCanvasItem(itemKey({ kind: 'proof', key: row.key }))} title="Localizar no canvas"
+                              style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                            ><Target size={12} /></button>
+                            <button onClick={() => setSelectedItem(itemKey({ kind: 'proof', key: row.key }))} title="Ajustar tamanho"
+                              style={{ background: 'none', border: 'none', color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 3px', display: 'flex', alignItems: 'center', borderRadius: 'var(--radius-sm)' }}
+                            ><Square size={12} /></button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
                 <p style={{ margin: '12px 0 0', fontSize: 10, color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
                   A ordem é guardada ao clicar em "Guardar alterações".
                 </p>
@@ -4299,20 +4970,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
       )}
 
       {/* ── Story sections ── */}
+      {/* Com canvas livre ativo (desktop), a área de posição livre ocupa a
+          página toda de ponta a ponta (sem a coluna estreita centrada nem
+          os paddings laterais), para dar espaço real a largar conteúdo em
+          qualquer ponto, não só dentro de uma faixa central (17/12, pedido
+          do Gustavo: "free space" de verdade, não uma caixa). */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: showProofSidebar ? 'minmax(0,1fr) 300px' : '1fr',
+        gridTemplateColumns: (showProofSidebar && !canvasActive) ? 'minmax(0,1fr) 300px' : '1fr',
         gap: 28, alignItems: 'start',
-        maxWidth: showProofSidebar ? 1180 : undefined,
-        margin: showProofSidebar ? `${isDesktop ? 40 : bannerH + 16}px auto 0` : undefined,
-        padding: showProofSidebar ? `0 ${previewDevice === 'mobile' ? '16px' : '28px'}` : undefined,
+        maxWidth: canvasActive ? undefined : (showProofSidebar ? 1180 : undefined),
+        margin: canvasActive ? undefined : (showProofSidebar ? `${isDesktop ? 40 : bannerH + 16}px auto 0` : undefined),
+        padding: canvasActive ? 0 : (showProofSidebar ? `0 ${previewDevice === 'mobile' ? '16px' : '28px'}` : undefined),
       }}>
       <div className="pv-story" style={{
-        maxWidth: showProofSidebar ? contentMaxWidth : (deviceMaxWidth ? Math.min(contentMaxWidth, deviceMaxWidth) : contentMaxWidth),
-        width: showProofSidebar ? '100%' : undefined,
-        margin: showProofSidebar ? 0 : `${isDesktop ? 40 : bannerH + 16}px auto 0`,
-        padding: showProofSidebar ? '0 0 80px' : `0 ${previewDevice === 'mobile' ? '16px' : '28px'} 80px`,
-        display: 'flex', flexDirection: 'column', gap: 32, fontFamily: selectedFont.css,
+        maxWidth: canvasActive ? undefined : (showProofSidebar ? contentMaxWidth : (deviceMaxWidth ? Math.min(contentMaxWidth, deviceMaxWidth) : contentMaxWidth)),
+        width: canvasActive ? '100%' : (showProofSidebar ? '100%' : undefined),
+        margin: canvasActive ? `${isDesktop ? 40 : bannerH + 16}px 0 0` : (showProofSidebar ? 0 : `${isDesktop ? 40 : bannerH + 16}px auto 0`),
+        padding: canvasActive ? '0 0 80px' : (showProofSidebar ? '0 0 80px' : `0 ${previewDevice === 'mobile' ? '16px' : '28px'} 80px`),
+        display: 'flex', flexDirection: 'column', gap: storyGap, fontFamily: selectedFont.css,
       }}
       // Clicar fora de qualquer secção/bloco (espaço vazio entre eles)
       // fecha a edição atual — cada item já trava a sua própria propagação.
@@ -4322,11 +4998,13 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         {/* Prova de trabalho do GitHub e Ficheiros — sem sidebar (mobile,
             ou projeto só com uma delas), ficam aqui no topo como sempre;
             com sidebar (desktop, as duas ativas), mudam-se para lá, para
-            não empilhar tudo numa coluna só. */}
-        <LiveProof project={project} isOwner={false} />
-        {!showProofSidebar && <GithubProof project={project} />}
-        <ApiProof project={project} />
-        {!showProofSidebar && <ProjectAttachments project={project} />}
+            não empilhar tudo numa coluna só. Com o canvas livre ligado,
+            estes 4 cards passam a ser itens do canvas (renderOneProof),
+            nunca os dois ao mesmo tempo. */}
+        {!canvasActive && <LiveProof project={project} isOwner={false} />}
+        {!canvasActive && !showProofSidebar && <GithubProof project={project} />}
+        {!canvasActive && <ApiProof project={project} />}
+        {!canvasActive && !showProofSidebar && <ProjectAttachments project={project} />}
 
         {/* Custom blocks — workspace blocks shown first */}
         {(() => {
@@ -4356,13 +5034,14 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
               <p style={{ margin: 0, fontSize: 'clamp(16px,2.2vw,22px)', color: 'var(--color-text)', fontStyle: 'italic', lineHeight: 1.7, fontWeight: 500 }}>
                 "{block.content}"
               </p>
+              {block.label && <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: 600 }}>{block.label}</p>}
             </div>
           )
 
           if (block.type === 'callout' && block.content) return (
             <div key={block.id} style={{ background: `${accent}0d`, border: `1px solid ${accent}33`, borderRadius: 12, padding: '20px 24px', display: 'flex', alignItems: 'flex-start', gap: 14 }}>
               <div style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0, background: `${accent}22`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Sparkles size={17} color={accent} />
+                {(() => { const CIcon = CALLOUT_ICONS.find(ci => ci.key === block.icon)?.Icon || Sparkles; return <CIcon size={17} color={accent} /> })()}
               </div>
               <div style={{ flex: 1, textAlign: align }}>
                 {block.label && <div style={{ fontSize: 12, fontWeight: 800, color: accent, marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{block.label}</div>}
@@ -4419,8 +5098,12 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
 
           if (block.type === 'metric' && block.label) return (
             <div key={block.id} style={{ background: 'var(--color-surface)', border: `1px solid ${accent}33`, borderRadius: 12, padding: '24px 28px', textAlign: align }}>
-              <div style={{ fontSize: 'clamp(36px,5vw,56px)', fontWeight: 900, color: accent, letterSpacing: '-2px', lineHeight: 1, marginBottom: 8 }}>{block.label}</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: 'clamp(36px,5vw,56px)', fontWeight: 900, color: accent, letterSpacing: '-2px', lineHeight: 1, marginBottom: 8 }}>{block.label}</div>
+                {renderDiffBadge(block.diff)}
+              </div>
               {block.content && <div style={{ fontSize: 15, color: 'var(--color-text-secondary)', fontWeight: 500 }}>{block.content}</div>}
+              {block.diffPeriod && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>{block.diffPeriod}</div>}
             </div>
           )
 
@@ -4462,9 +5145,9 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
 
           if (block.type === 'stats') {
             const stats = [
-              { value: block.stat1Value, label: block.stat1Label },
-              { value: block.stat2Value, label: block.stat2Label },
-              { value: block.stat3Value, label: block.stat3Label },
+              { value: block.stat1Value, label: block.stat1Label, diff: block.stat1Diff },
+              { value: block.stat2Value, label: block.stat2Label, diff: block.stat2Diff },
+              { value: block.stat3Value, label: block.stat3Label, diff: block.stat3Diff },
             ].filter(s => s.value)
             if (!stats.length) return null
             return (
@@ -4476,7 +5159,8 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                     borderTop: `3px solid ${accent}`,
                   }}>
                     <div style={{ fontSize: 'clamp(28px,4.5vw,44px)', fontWeight: 900, color: accent, letterSpacing: '-1.5px', lineHeight: 1, marginBottom: 8 }}>{s.value}</div>
-                    {s.label && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: 500, lineHeight: 1.4 }}>{s.label}</div>}
+                    {s.label && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontWeight: 500, lineHeight: 1.4, marginBottom: s.diff ? 8 : 0 }}>{s.label}</div>}
+                    {s.diff && <div style={{ display: 'flex', justifyContent: 'center' }}>{renderDiffBadge(s.diff)}</div>}
                   </div>
                 ))}
               </div>
@@ -4509,16 +5193,25 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
             const rows = (block.cardRows || []).filter(r => r.label || r.value)
             if (!block.cardTitle && rows.length === 0) return null
             return (
-              <div key={block.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderLeft: `4px solid ${accent}`, borderRadius: '0 12px 12px 0', padding: '22px 26px' }}>
+              <div key={block.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderLeft: `4px solid ${accent}`, borderRadius: '0 12px 12px 0', padding: '22px 26px', textAlign: align }}>
                 {block.cardTitle && (
                   <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-text)', marginBottom: rows.length ? 14 : 0 }}>{block.cardTitle}</div>
                 )}
                 {rows.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {rows.map((r, i) => (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {rows.map((r, i) => r.type === 'list' ? (
+                      <div key={i}>
+                        {r.label && <div style={{ color: 'var(--color-text-secondary)', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{r.label}</div>}
+                        <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          {(r.value || '').split('\n').map(s => s.trim()).filter(Boolean).map((item, ii) => (
+                            <li key={ii} style={{ color: 'var(--color-text)', fontSize: 14, lineHeight: 1.5 }}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
                       <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
                         <span style={{ color: 'var(--color-text-secondary)' }}>{r.label}</span>
-                        <span style={{ color: 'var(--color-text)', fontWeight: 600, textAlign: 'right' }}>{r.value}</span>
+                        <span style={{ color: 'var(--color-text)', fontWeight: 600, textAlign: 'right', whiteSpace: 'pre-wrap' }}>{r.value}</span>
                       </div>
                     ))}
                   </div>
@@ -4541,6 +5234,43 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
             <div key={block.id}><DbTableBlock projectId={project.id} tableId={block.url} /></div>
           )
 
+          if (block.type === 'shape') {
+            const size = { sm: 60, md: 110, lg: 180 }[block.shapeSize || 'md']
+            return (
+              <div key={block.id} style={{
+                width: size, height: size,
+                borderRadius: block.shapeKind === 'circle' ? '50%' : 20,
+                background: `${accent}2e`, border: `2px solid ${accent}`,
+              }} />
+            )
+          }
+
+          if (block.type === 'line') {
+            const vertical = block.lineOrientation === 'vertical'
+            const length = { sm: 60, md: 140, lg: 260 }[block.lineLength || 'md']
+            return (
+              <div key={block.id} style={{
+                width: vertical ? 3 : length,
+                height: vertical ? length : 3,
+                borderRadius: 2,
+                background: block.color || accent,
+              }} />
+            )
+          }
+
+          return null
+        }
+
+        // Cards de prova (link ativo, GitHub, API, ficheiros): existiam fora
+        // do sistema de posição, sempre fixos, mesmo com o canvas ligado.
+        // Envolvidos num wrapper que desaparece sozinho via CSS quando o
+        // componente interno decide não ter nada a mostrar (API/Ficheiros
+        // só sabem isso depois do próprio fetch, nunca de antemão).
+        function renderOneProof(key) {
+          if (key === 'liveproof') return <div className="pv-proof-wrap"><LiveProof project={project} isOwner={false} /></div>
+          if (key === 'github') return <div className="pv-proof-wrap"><GithubProof project={project} /></div>
+          if (key === 'api') return <div className="pv-proof-wrap"><ApiProof project={project} /></div>
+          if (key === 'attachments') return <div className="pv-proof-wrap"><ProjectAttachments project={project} /></div>
           return null
         }
 
@@ -4553,7 +5283,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
                 <div style={{ fontSize: 11, fontWeight: 800, color: hero.c1, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8, justifyContent: sJustify }}>
                   <Target size={13} /> O problema
                 </div>
-                <p style={{ margin: 0, fontSize: 'clamp(16px,2.1vw,20px)', color: 'var(--color-text)', lineHeight: 1.6, fontWeight: 400, fontFamily: 'var(--font-heading)', letterSpacing: '-0.01em', overflowWrap: 'break-word' }}>{project.problem}</p>
+                <p style={{ margin: 0, fontSize: 'clamp(16px,2.1vw,20px)', color: 'var(--color-text)', lineHeight: 1.6, fontWeight: 400, letterSpacing: '-0.01em', overflowWrap: 'break-word' }}>{project.problem}</p>
               </div>
             )
 
@@ -4670,11 +5400,31 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           ...orderedSections.map(key => ({ kind: 'section', key })),
           ...previewBlocks.map(b => ({ kind: 'block', id: b.id })),
         ]
-        const layout = (previewStyle.layoutOrder?.length ? previewStyle.layoutOrder : defaultLayout)
+        const existingItems = (previewStyle.layoutOrder?.length ? previewStyle.layoutOrder : defaultLayout)
           .filter(item => item.kind === 'block' ? !!blocksById[item.id] : !hiddenSections.has(item.key))
-          // In canvas mode, custom blocks are drawn freely-positioned above
-          // (see canvasMode block below) instead of inline in the flow.
-          .filter(item => !previewStyle.canvasMode || item.kind !== 'block')
+        // Em canvas mode (desktop), secções e blocos saem do fluxo normal e
+        // são desenhados livremente no canvas (ver bloco "canvas" abaixo);
+        // no fluxo normal (mobile, ou canvas desligado) layout tem tudo.
+        // Cards de "prova" (link ativo, GitHub, API, ficheiros) viviam fora
+        // do sistema de posição, sempre fixos no topo, mesmo com o canvas
+        // ligado: por isso nunca davam para arrastar (17/12, reportado pelo
+        // Gustavo). LiveProof/GithubProof dão para saber de antemão se têm
+        // conteúdo (campos já carregados no `project`); API/Ficheiros só
+        // sabem depois de um fetch próprio, por isso entram sempre como
+        // item e escondem-se sozinhos via CSS (.pv-proof-wrap:empty) se
+        // acabarem vazios, em vez de reservar um lugar na grelha para nada.
+        const proofItems = canvasActive ? [
+          { kind: 'proof', key: 'liveproof' },
+          { kind: 'proof', key: 'github' },
+          { kind: 'proof', key: 'api' },
+          { kind: 'proof', key: 'attachments' },
+        ].filter(item => {
+          if (item.key === 'liveproof') return !!project?.portfolio_url
+          if (item.key === 'github') return !!project?.github_stats?.commits && !project?.preview_style?.githubHidden
+          return true
+        }) : []
+        const layout = canvasActive ? [] : existingItems
+        const canvasItems = canvasActive ? [...existingItems, ...proofItems] : []
 
         // A "half" block pairs with whatever comes right after it (block or
         // section) into a side-by-side row — one toggle is enough to see it,
@@ -4692,7 +5442,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         }
 
         function renderItem(item) {
-          const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key)
+          const node = withTextScale(item, item.kind === 'block' ? renderOneBlock(blocksById[item.id]) : renderOneSection(item.key))
           if (!node || !isOwner || !previewEditing) return node
 
           const key = itemKey(item)
@@ -4726,30 +5476,169 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
           )
         }
 
-        const canvas = previewStyle.canvasMode && previewBlocks.length > 0 && (
+        // 16/12: canvas passa a desenhar secções e blocos juntos (antes só
+        // cobria previewBlocks). Cada item carrega a sua própria pos: blocos
+        // em block.pos (como sempre), secções em previewStyle.sectionPos
+        // por chave, ver updateCanvasItemPos. minHeight cresce com o nº de
+        // itens (grelha inicial espalha-os ao longo de 85% da altura), para
+        // não empilhar tudo fora da área visível num projeto com muito
+        // conteúdo.
+        // Com altura manual (pega do canto), o contentor usa-a fixa — nunca
+        // cresce sozinho, nem com minHeight: é a ÚNICA forma de mudar a
+        // altura do projeto, mover um bloco não lhe toca (18/12, pedido
+        // explícito do Gustavo). Sem altura manual, mantém-se o
+        // comportamento automático de sempre (mede o conteúdo).
+        const canvasHeightStyle = manualCanvasHeight
+          ? { height: manualCanvasHeight }
+          : {
+              minHeight: Math.max(
+                isOwner && previewEditing ? Math.min(window.innerHeight * 0.4, 320) : 0,
+                canvasMeasuredHeight + (isOwner && previewEditing ? 60 : 24),
+              ),
+            }
+        const canvas = canvasActive && canvasItems.length > 0 && (
           <div
             key="canvas" ref={canvasRef}
             style={{
-              position: 'relative', width: '100%', minHeight: 420,
-              background: 'var(--color-bg-alt)', border: '1.5px dashed var(--color-border)', borderRadius: 14,
+              position: 'relative', width: '100%',
+              ...canvasHeightStyle,
+              // Sem caixa: o canvas É a página, não uma área identificável
+              // dentro dela (17/12, pedido do Gustavo: "free space" de
+              // verdade, nunca um bloco com fundo/borda próprios). A linha
+              // tracejada só aparece para o dono em edição, como guia, e
+              // nunca é visível a visitantes nem fora do modo de edição.
+              background: 'transparent',
+              border: isOwner && previewEditing ? '1.5px dashed var(--color-border)' : 'none',
+              borderRadius: isOwner && previewEditing ? 14 : 0,
               overflow: isOwner && previewEditing ? 'visible' : 'hidden',
             }}
           >
-            {previewBlocks.map(block => (
+            {isOwner && previewEditing && (
               <div
-                key={block.id}
-                onPointerDown={isOwner && previewEditing ? (e => onCanvasPointerDown(e, block)) : undefined}
+                data-no-drag
+                title="Arrastar para redimensionar o projeto"
+                onPointerDown={e => {
+                  const rect = canvasRef.current.getBoundingClientRect()
+                  onHeightResizePointerDown(e, manualCanvasHeight || rect.height)
+                }}
                 style={{
-                  position: 'absolute',
-                  left: `${block.pos?.x ?? 8}%`, top: `${block.pos?.y ?? 8}%`,
-                  width: 'min(360px, 80%)',
-                  cursor: isOwner && previewEditing ? 'grab' : 'default',
-                  touchAction: 'none',
+                  // Dentro do canto, nunca a sair do canvas (18/12: fora
+                  // dele, ficava parcialmente tapada pelo painel lateral do
+                  // workspace sempre que o canvas chega à borda direita do
+                  // ecrã, impossível de clicar nessa zona).
+                  position: 'absolute', right: 6, bottom: 6,
+                  width: 28, height: 28, borderRadius: 8,
+                  background: 'var(--color-bg)', border: '2px solid var(--color-primary)',
+                  cursor: 'nwse-resize', zIndex: 20,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                {renderOneBlock(block)}
+                <div style={{ width: 9, height: 9, borderRight: '2px solid var(--color-primary)', borderBottom: '2px solid var(--color-primary)', borderRadius: '0 0 2px 0' }} />
               </div>
-            ))}
+            )}
+            {(() => {
+              // Itens sem posição guardada (ex.: canvas ligado antes desta
+              // versão existir, ou um bloco novo acabado de criar) não podem
+              // cair todos no mesmo {8,8}: ficavam literalmente empilhados
+              // uns por cima dos outros. Fallback replica a mesma grelha do
+              // toggle "Posição livre": cada item sem pos ganha o seu lugar
+              // na grelha pela ordem em que aparece, nunca um ponto fixo.
+              let missingIdx = 0
+              const missingTotal = canvasItems.filter(item => {
+                const hasPos = item.kind === 'block' ? !!blocksById[item.id]?.pos : !!previewStyle.sectionPos?.[item.key]
+                return !hasPos
+              }).length || 1
+              const missingCols = missingTotal >= 6 ? 3 : missingTotal >= 2 ? 2 : 1
+              const missingRows = Math.max(Math.ceil(missingTotal / missingCols), 1)
+              // Largura máxima do card em função do nº de colunas da grelha
+              // (mesma heurística do toggle "Posição livre" e do fallback
+              // acima): sem isto, um card com 360px fixos ocupava mais do
+              // que uma coluna inteira quando havia 2-3 colunas num canvas
+              // de largura normal, sobrepondo o card vizinho por cima dele
+              // e fazendo o clique acertar no item errado (17/12, causa
+              // real de "alguns cards não davam" — não era o drag, era a
+              // sobreposição da grelha inicial a tapar o card certo).
+              const gridCols = canvasItems.length >= 6 ? 3 : canvasItems.length >= 2 ? 2 : 1
+              const maxCardWidth = `min(360px, ${(88 / gridCols - 3).toFixed(1)}%)`
+              return canvasItems.map(item => {
+                const node = item.kind === 'block' ? renderOneBlock(blocksById[item.id])
+                  : item.kind === 'proof' ? renderOneProof(item.key)
+                  : renderOneSection(item.key)
+                if (!node) return null
+                const savedPos = item.kind === 'block' ? blocksById[item.id]?.pos : previewStyle.sectionPos?.[item.key]
+                let pos = savedPos
+                if (!pos) {
+                  const col = missingIdx % missingCols
+                  const row = Math.floor(missingIdx / missingCols)
+                  pos = {
+                    x: 4 + col * (88 / missingCols),
+                    y: missingRows > 1 ? Math.min(85, (row / missingRows) * 85) : 8,
+                  }
+                  missingIdx += 1
+                }
+                const thisKey = itemKey(item)
+                canvasItemYRef.current[thisKey] = pos.y
+                const isHighlighted = highlightCanvasKey === thisKey
+                // Tamanho livre por item (18/12, pedido do Gustavo): sem
+                // nada guardado, usa-se a largura automática de sempre
+                // (maxCardWidth) e altura ao conteúdo; com um {w,h}
+                // guardado, usam-se esses px diretamente.
+                const savedSize = item.kind === 'block' ? blocksById[item.id]?.size : previewStyle.sectionSize?.[item.key]
+                return (
+                <div
+                  key={thisKey}
+                  data-canvas-key={thisKey}
+                  className={savedSize?.h ? 'has-saved-size' : undefined}
+                  onPointerDown={isOwner && previewEditing ? (e => {
+                    if (!e.target.closest('input, textarea, select, [contenteditable="true"], [data-no-drag]')) e.preventDefault()
+                    onCanvasPointerDown(e, { ...item, pos })
+                  }) : undefined}
+                  style={{
+                    position: 'absolute',
+                    left: `${pos.x}%`, top: `${pos.y}%`,
+                    width: savedSize?.w ? `${savedSize.w}px` : maxCardWidth,
+                    height: savedSize?.h ? `${savedSize.h}px` : undefined,
+                    // Um item com tamanho manual grande (ex: alguém arrastou a
+                    // pega longe demais) pode ficar a cobrir outros cartões
+                    // menores por cima, roubando-lhes o clique mesmo sem
+                    // conteúdo visível nessa zona (18/12, caso real: um card
+                    // de 828x819px escondia o "Orientador" por baixo, e
+                    // arrastar o Orientador na verdade movia o card gigante).
+                    // Cartões sem tamanho manual (auto) ficam sempre por cima.
+                    zIndex: savedSize?.w || savedSize?.h ? 1 : 2,
+                    cursor: isOwner && previewEditing ? 'grab' : 'default',
+                    touchAction: 'none',
+                    userSelect: isOwner && previewEditing ? 'none' : undefined,
+                    WebkitUserSelect: isOwner && previewEditing ? 'none' : undefined,
+                    borderRadius: 14,
+                    outline: isHighlighted ? '3px solid var(--color-primary)' : 'none',
+                    outlineOffset: 4,
+                    boxShadow: isHighlighted ? '0 0 0 8px color-mix(in srgb, var(--color-primary) 18%, transparent)' : 'none',
+                    transition: 'outline 0.2s, box-shadow 0.2s',
+                    overflow: savedSize?.h ? 'auto' : 'visible',
+                  }}
+                >
+                  {withTextScale(item, node)}
+                  {isOwner && previewEditing && (
+                    <div
+                      data-no-drag
+                      title="Arrastar para redimensionar"
+                      onPointerDown={e => {
+                        const rect = e.currentTarget.parentElement.getBoundingClientRect()
+                        onResizePointerDown(e, item, savedSize, rect)
+                      }}
+                      style={{
+                        position: 'absolute', right: -6, bottom: -6,
+                        width: 18, height: 18, borderRadius: 6,
+                        background: 'var(--color-primary)', border: '2px solid var(--color-bg)',
+                        cursor: 'nwse-resize', zIndex: 6,
+                      }}
+                    />
+                  )}
+                </div>
+                )
+              })
+            })()}
           </div>
         )
 
@@ -4936,7 +5825,7 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
 
       </div>{/* end story-sections wrapper */}
 
-      {showProofSidebar && (
+      {showProofSidebar && !canvasActive && (
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 20, position: 'sticky', top: 20, alignSelf: 'start' }}>
           <GithubProof project={project} />
           <ProjectAttachments project={project} />
