@@ -2648,9 +2648,16 @@ export function PublicView({ project, ownerProfile, isOwner, isProfessor, onExit
         }
         /* Cards de prova (API, Ficheiros) só sabem se têm conteúdo depois
            do próprio fetch (17/12); em canvas mode entram sempre como item
-           arrastável, e desaparecem sozinhos (sem reservar espaço/handle)
-           quando o componente interno decide não ter nada a mostrar. */
+           arrastável, e desaparecem sozinhos quando o componente interno
+           decide não ter nada a mostrar. Sem o :has() abaixo, só o
+           conteúdo desaparecia (pv-proof-wrap:empty) — o wrapper do
+           canvas à volta (posição absoluta) e a sua pega de resize
+           continuavam a existir, vazios e invisíveis mas clicáveis e
+           arrastáveis, um "fantasma" solto no meio do canvas sem nenhum
+           conteúdo visível (18/12, reportado pelo Gustavo como "uma linha
+           perdida" no projeto real dele). */
         .pv-proof-wrap:empty { display: none; }
+        [data-canvas-key]:has(> .pv-proof-wrap:empty) { display: none; }
         [data-pv-theme="dark"] {
           --c-bg:#060c18; --c-bg-alt:#111c32; --c-card:#152030; --c-card-hover:#1c2d44;
           --c-border:#1e3050; --c-border-bright:#2a4275; --c-muted:#7d93b0;
