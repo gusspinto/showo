@@ -25,6 +25,13 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
    em /dashboard, elimina esse atrito por completo. Falha a gerar o link
    para uma pessoa nunca bloqueia o envio: usa o link simples como
    fallback nesse caso isolado.
+
+   18/12: este email já foi enviado por inteiro (1105 pessoas), não volta
+   a correr. A campanha mudou de mecânica depois disto, ver o comentário
+   em send-campaign-gta-giveaway-2/index.ts e docs/licoes-aprendidas.md:
+   o vencedor passou a ser escolhido por mérito, não à sorte. A copy
+   abaixo (ainda com "sorteio"/"hipóteses") reflete só o que foi
+   realmente enviado nesta data, não é para copiar para novo código.
    ══════════════════════════════════════════════════════════════════════════ */
 
 const FROM = 'Showo <hello@showo.pt>'
