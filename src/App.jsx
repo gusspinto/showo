@@ -128,6 +128,7 @@ const Welcome      = lazyPage(() => import('./pages/Welcome'))
 const Feedback     = lazyPage(() => import('./pages/Feedback'))
 const PortfolioChecklist = lazyPage(() => import('./pages/PortfolioChecklist'))
 const AuditoriaPortfolio = lazyPage(() => import('./pages/AuditoriaPortfolio'))
+const AuditoriaPortfolioResultado = lazyPage(() => import('./pages/AuditoriaPortfolioResultado'))
 const PostSemana   = lazyPage(() => import('./pages/PostSemana'))
 
 function PageLoader() {
@@ -1072,6 +1073,7 @@ export default function App() {
               <Route path="/feedback"           element={<Feedback />}      />
               <Route path="/portfolio-checklist" element={<PortfolioChecklist />} />
               <Route path="/auditoria-portfolio" element={<AuditoriaPortfolio />} />
+              <Route path="/auditoria-portfolio/resultado" element={<AuditoriaPortfolioResultado />} />
               <Route path="*"                   element={<NotFound />}      />
             </Routes>
             </Suspense>
