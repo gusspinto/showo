@@ -40,6 +40,14 @@ export default function Welcome() {
   const { user, profile, loading, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const { theme } = useTheme()
+  // Só aceitamos caminhos internos, para o ?next não poder mandar para fora
+  // do site (mesma validação do Register.jsx/Login.jsx). Vem do Google OAuth
+  // quando o login/registo foi aberto a partir de um link com ?next=.
+  const nextPath = useRef(undefined)
+  if (nextPath.current === undefined) {
+    const rawNext = new URLSearchParams(window.location.search).get('next')
+    nextPath.current = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null
+  }
   // Consome o "intent" do Google (papel/categoria escolhidos no /register)
   // uma única vez, logo no primeiro render, para o passo inicial já ser o
   // certo e não haver um flash do seletor antes do useEffect correr.
@@ -106,6 +114,7 @@ export default function Welcome() {
   // por aqui, não por finishAccountSetup(). Confirmado com dados reais:
   // 0 de 14 contas Google desde esse fix criaram algum projeto.
   async function goToDashboardOrNovo() {
+    if (nextPath.current) { navigate(nextPath.current, { replace: true }); return }
     const { count } = await supabase
       .from('projects')
       .select('id', { count: 'exact', head: true })

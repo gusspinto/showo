@@ -65,11 +65,17 @@ export default function Login() {
   const { theme } = useTheme()
   const { user } = useAuth()
 
+  // Só aceitamos caminhos internos, para o ?next não poder mandar para fora
+  // do site (mesma validação do Register.jsx).
+  const rawNext = new URLSearchParams(location.search).get('next')
+  const nextPath = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null
+
   // Já tens sessão? Não faz sentido ver o ecrã de login — troca direto para
-  // a dashboard. Sem isto, mudar o URL para /login à mão dava acesso ao
-  // formulário mesmo estando autenticado.
+  // a dashboard (ou para o ?next, se vieres de um link que exigiu login).
+  // Sem isto, mudar o URL para /login à mão dava acesso ao formulário mesmo
+  // estando autenticado.
   useEffect(() => {
-    if (user) navigate('/dashboard', { replace: true })
+    if (user) navigate(nextPath ?? '/dashboard', { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
   const [email, setEmail] = useState('')
@@ -114,7 +120,7 @@ export default function Login() {
     if (!err) {
       const { data: { user: loggedUser } } = await supabase.auth.getUser()
       if (loggedUser) claimAnonymousProjects(loggedUser.id)
-      navigate('/dashboard')
+      navigate(nextPath ?? '/dashboard')
       return
     }
 
@@ -324,7 +330,7 @@ export default function Login() {
               diz o que o botão não diz (o destino, não a ação). */}
           <p style={{ color: C.muted, fontSize: 15, margin: '0 0 28px', textAlign: 'center' }}>Acede ao teu painel de projetos</p>
 
-          <GoogleButton />
+          <GoogleButton redirectTo={nextPath ? `${window.location.origin}/welcome?next=${encodeURIComponent(nextPath)}` : undefined} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '18px 0' }}>
             <div style={{ flex: 1, height: 1, background: C.border }} />
