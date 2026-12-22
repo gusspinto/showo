@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
 
     if (existing) {
       if (existing.status === 'done') {
-        return new Response(JSON.stringify({ error: 'already_used' }), {
+        return new Response(JSON.stringify({ error: 'already_used', auditId: existing.id }), {
           status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
         })
       }
@@ -89,7 +89,12 @@ Deno.serve(async (req) => {
         .select('id')
       if (deleteError) throw deleteError
       if (!deleted || deleted.length === 0) {
-        return new Response(JSON.stringify({ error: 'already_used' }), {
+        const { data: concurrent } = await supabase
+          .from('portfolio_audits')
+          .select('id')
+          .eq('email', cleanEmail)
+          .maybeSingle()
+        return new Response(JSON.stringify({ error: 'already_used', auditId: concurrent?.id ?? existing.id }), {
           status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
         })
       }
@@ -103,7 +108,12 @@ Deno.serve(async (req) => {
 
     if (insertError) {
       if (insertError.code === '23505') {
-        return new Response(JSON.stringify({ error: 'already_used' }), {
+        const { data: concurrent } = await supabase
+          .from('portfolio_audits')
+          .select('id')
+          .eq('email', cleanEmail)
+          .maybeSingle()
+        return new Response(JSON.stringify({ error: 'already_used', auditId: concurrent?.id ?? null }), {
           status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
         })
       }

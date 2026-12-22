@@ -132,9 +132,15 @@ export default function AuditoriaPortfolio() {
       if (fnErr) {
         let body = null
         try { body = await fnErr.context?.json?.() } catch { /* ignore */ }
-        throw new Error(body?.error || data?.error || 'internal')
+        const errMsg = new Error(body?.error || data?.error || 'internal')
+        errMsg.auditId = body?.auditId ?? data?.auditId ?? null
+        throw errMsg
       }
-      if (data?.error) throw new Error(data.error)
+      if (data?.error) {
+        const errMsg = new Error(data.error)
+        errMsg.auditId = data.auditId ?? null
+        throw errMsg
+      }
       if (!data?.auditId) throw new Error('internal')
 
       const nextPath = resultPath(data.auditId)
@@ -145,7 +151,7 @@ export default function AuditoriaPortfolio() {
       setStatus('sent')
     } catch (err) {
       if (err.message === 'already_used') {
-        const nextPath = resultPath('')
+        const nextPath = resultPath(err.auditId ?? '')
         setAlreadyUsedUrl(
           `/login?next=${encodeURIComponent(nextPath)}&utm_source=lead_magnet&utm_campaign=auditoria_portfolio`
         )
