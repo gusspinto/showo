@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
 
     const { data: existing, error: existingError } = await supabase
       .from('portfolio_audits')
-      .select('id')
+      .select('id, status')
       .eq('email', cleanEmail)
       .limit(1)
       .maybeSingle()
@@ -69,9 +69,18 @@ Deno.serve(async (req) => {
     if (existingError) throw existingError
 
     if (existing) {
-      return new Response(JSON.stringify({ error: 'already_used' }), {
-        status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
-      })
+      if (existing.status === 'done') {
+        return new Response(JSON.stringify({ error: 'already_used' }), {
+          status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
+        })
+      }
+      // Tentativa anterior ficou pending/error (falha de IA ou crash a meio) —
+      // não consome a análise grátis, deixa a pessoa tentar de novo.
+      const { error: deleteError } = await supabase
+        .from('portfolio_audits')
+        .delete()
+        .eq('id', existing.id)
+      if (deleteError) throw deleteError
     }
 
     const { data: inserted, error: insertError } = await supabase
@@ -80,7 +89,15 @@ Deno.serve(async (req) => {
       .select('id')
       .single()
 
-    if (insertError || !inserted) throw insertError ?? new Error('insert failed')
+    if (insertError) {
+      if (insertError.code === '23505') {
+        return new Response(JSON.stringify({ error: 'already_used' }), {
+          status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
+        })
+      }
+      throw insertError
+    }
+    if (!inserted) throw new Error('insert failed')
 
     const auditId = inserted.id as string
 
