@@ -75,12 +75,24 @@ Deno.serve(async (req) => {
         })
       }
       // Tentativa anterior ficou pending/error (falha de IA ou crash a meio) —
-      // não consome a análise grátis, deixa a pessoa tentar de novo.
-      const { error: deleteError } = await supabase
+      // não consome a análise grátis, deixa a pessoa tentar de novo. O filtro
+      // neq('status','done') é verificado atomicamente pelo Postgres no momento
+      // do delete, nunca com base na leitura de `existing` feita acima: se
+      // entretanto outro pedido concorrente terminou e marcou a linha como
+      // 'done', ou já a apagou, o delete afeta 0 linhas e tratamos como
+      // already_used em vez de continuar e apagar um resultado pago.
+      const { data: deleted, error: deleteError } = await supabase
         .from('portfolio_audits')
         .delete()
         .eq('id', existing.id)
+        .neq('status', 'done')
+        .select('id')
       if (deleteError) throw deleteError
+      if (!deleted || deleted.length === 0) {
+        return new Response(JSON.stringify({ error: 'already_used' }), {
+          status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
+        })
+      }
     }
 
     const { data: inserted, error: insertError } = await supabase
