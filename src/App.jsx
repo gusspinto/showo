@@ -1071,7 +1071,7 @@ export default function App() {
               <Route path="/auth/github/callback" element={<GithubCallback />} />
               <Route path="/welcome"            element={<Welcome />}       />
               <Route path="/feedback"           element={<Feedback />}      />
-              <Route path="/portfolio-checklist" element={<PortfolioChecklist />} />
+              <Route path="/portfolio-checklist" element={<Navigate to="/auditoria-portfolio" replace />} />
               <Route path="/auditoria-portfolio" element={<AuditoriaPortfolio />} />
               <Route path="/auditoria-portfolio/resultado" element={<AuditoriaPortfolioResultado />} />
               <Route path="*"                   element={<NotFound />}      />
