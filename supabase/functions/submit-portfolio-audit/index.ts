@@ -183,9 +183,12 @@ Regra crítica e inegociável: "weakest_sentence" tem de ser uma cópia EXATA de
       }
     } catch (aiError) {
       console.error('[submit-portfolio-audit] AI error:', aiError)
+      // input_text também é limpo aqui: uma tentativa que falhou não
+      // consome a análise grátis (outra pode começar com o mesmo email,
+      // ver mais acima), por isso não há razão para manter o texto antigo.
       await supabase
         .from('portfolio_audits')
-        .update({ status: 'error' })
+        .update({ status: 'error', input_text: '' })
         .eq('id', auditId)
 
       return new Response(JSON.stringify({ error: 'analysis_failed' }), {

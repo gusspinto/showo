@@ -83,6 +83,7 @@ export default function Login() {
   // mesmo ?next depois de autenticar — mesmo padrão do Register.jsx.
   useEffect(() => {
     if (nextPath) localStorage.setItem('showo_post_auth_next', nextPath)
+    else localStorage.removeItem('showo_post_auth_next')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextPath])
   const [email, setEmail] = useState('')
@@ -127,6 +128,11 @@ export default function Login() {
     if (!err) {
       const { data: { user: loggedUser } } = await supabase.auth.getUser()
       if (loggedUser) claimAnonymousProjects(loggedUser.id)
+      // Login por password nunca passa por /welcome, por isso não há quem
+      // limpe a chave guardada acima — sem isto, um login futuro sem next
+      // neste mesmo browser (ex: Google) seria empurrado para um destino
+      // antigo e já sem relação.
+      try { localStorage.removeItem('showo_post_auth_next') } catch { /* ignore */ }
       navigate(nextPath ?? '/dashboard')
       return
     }

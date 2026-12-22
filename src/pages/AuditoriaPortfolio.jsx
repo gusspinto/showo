@@ -268,7 +268,7 @@ export default function AuditoriaPortfolio() {
             </div>
             {pdfError && <p className="ap-error">{pdfError}</p>}
             <p className="ap-privacy-note">
-              Os teus dados são usados só para gerar esta análise e são apagados ao fim de pouco tempo.
+              Os teus dados são usados só para gerar esta análise. O texto que colaste é apagado assim que a análise fica pronta, e podes pedir para apagar o resto a qualquer momento.
             </p>
             <button type="submit" className="ap-submit" disabled={pdfLoading}>
               Quero a minha análise antes que feche

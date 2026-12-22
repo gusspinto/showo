@@ -51,6 +51,20 @@ export default function Welcome() {
       if (raw) localStorage.removeItem('showo_google_intent')
     } catch { googleIntent.current = null }
   }
+
+  // Lido e limpo uma única vez, no mesmo momento que o googleIntent acima
+  // (não dentro do useEffect que chama goToDashboardOrNovo) — em
+  // desenvolvimento o StrictMode corre esse efeito duas vezes, e sem isto a
+  // 1ª passagem consumia a chave e a 2ª já não a encontrava, perdendo o
+  // destino sempre que se testa localmente (nunca em produção).
+  const postAuthNext = useRef(undefined)
+  if (postAuthNext.current === undefined) {
+    try {
+      const raw = localStorage.getItem('showo_post_auth_next')
+      postAuthNext.current = raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : null
+      if (raw) localStorage.removeItem('showo_post_auth_next')
+    } catch { postAuthNext.current = null }
+  }
   const intentStep = (() => {
     const i = googleIntent.current
     if (!i) return 'category'
@@ -106,20 +120,13 @@ export default function Welcome() {
   // por aqui, não por finishAccountSetup(). Confirmado com dados reais:
   // 0 de 14 contas Google desde esse fix criaram algum projeto.
   async function goToDashboardOrNovo() {
-    // Um ?next guardado antes da confirmação de email (noutro separador/
-    // dispositivo) ou antes do OAuth do Google tem prioridade sobre o
+    // Um ?next guardado antes da confirmação de email (no mesmo browser,
+    // outro separador) ou antes do OAuth do Google tem prioridade sobre o
     // destino por omissão — sem isto, confirmar o registo por email ou
     // entrar com Google perdia sempre o caminho de volta (ex: resultado
-    // da auditoria de portfolio). Só caminhos internos, mesma validação
-    // de sempre contra redirect aberto.
-    let postAuthNext = null
-    try {
-      const raw = localStorage.getItem('showo_post_auth_next')
-      if (raw && raw.startsWith('/') && !raw.startsWith('//')) postAuthNext = raw
-      localStorage.removeItem('showo_post_auth_next')
-    } catch { /* localStorage indisponível — segue o destino por omissão */ }
-    if (postAuthNext) {
-      navigate(postAuthNext, { replace: true })
+    // da auditoria de portfolio). Lido já acima, não aqui (ver postAuthNext).
+    if (postAuthNext.current) {
+      navigate(postAuthNext.current, { replace: true })
       return
     }
 
