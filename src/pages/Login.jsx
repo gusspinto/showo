@@ -64,12 +64,17 @@ export default function Login() {
   const location = useLocation()
   const { theme } = useTheme()
   const { user } = useAuth()
+  /* Depois de entrar, voltar ao sítio de onde vieram (mesmo mecanismo do
+     Register.jsx). Só aceitamos caminhos internos, para o ?next não poder
+     ser usado como redirect aberto. */
+  const rawNext = new URLSearchParams(location.search).get('next')
+  const nextPath = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null
 
   // Já tens sessão? Não faz sentido ver o ecrã de login — troca direto para
-  // a dashboard. Sem isto, mudar o URL para /login à mão dava acesso ao
-  // formulário mesmo estando autenticado.
+  // a dashboard (ou para o ?next, se houver). Sem isto, mudar o URL para
+  // /login à mão dava acesso ao formulário mesmo estando autenticado.
   useEffect(() => {
-    if (user) navigate('/dashboard', { replace: true })
+    if (user) navigate(nextPath ?? '/dashboard', { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
   const [email, setEmail] = useState('')
@@ -114,7 +119,7 @@ export default function Login() {
     if (!err) {
       const { data: { user: loggedUser } } = await supabase.auth.getUser()
       if (loggedUser) claimAnonymousProjects(loggedUser.id)
-      navigate('/dashboard')
+      navigate(nextPath ?? '/dashboard')
       return
     }
 
