@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     // Só a conta cujo email bate com o email da submissão original pode
     // reclamar ou ler esta auditoria, independentemente de já estar
     // reclamada ou não (ver task-4-fix2-report.md).
-    if (user.email?.toLowerCase() !== audit.email?.toLowerCase()) {
+    if (!user.email || !audit.email || user.email.toLowerCase() !== audit.email.toLowerCase()) {
       return new Response(JSON.stringify({ error: 'email_mismatch' }), {
         status: 403, headers: { ...cors, 'Content-Type': 'application/json' },
       })
