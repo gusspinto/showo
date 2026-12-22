@@ -153,7 +153,22 @@ Regra crítica e inegociável: "weakest_sentence" tem de ser uma cópia EXATA de
       logAiCost('portfolioAudit', MODEL, message.usage, null)
 
       const raw = (message.content[0] as { type: string; text: string }).text.trim()
-      const parsed = repairJson(raw)
+      // repairJson troca aspas curvas por retas e travessões por hífenes às
+      // cegas, o que parte JSON já válido quando uma string do próprio
+      // JSON (aqui: uma frase citada do CV) contém esses caracteres, muito
+      // comuns em texto colado do Word/PDF. Tenta primeiro um parse direto
+      // do bloco {...} tal como veio da IA, sem essas substituições
+      // agressivas, e só cai no repairJson (com as suas substituições) se
+      // esse parse direto falhar — preserva o comportamento atual como
+      // fallback, sem partir JSON que já estava bem formado.
+      let parsed: Record<string, unknown>
+      const directMatch = raw.match(/\{[\s\S]*\}/)
+      try {
+        if (!directMatch) throw new Error('sem bloco JSON')
+        parsed = JSON.parse(directMatch[0])
+      } catch {
+        parsed = repairJson(raw)
+      }
 
       weakestSentence = String(parsed.weakest_sentence ?? '')
       eightSecondFail = String(parsed.eight_second_fail ?? '')
@@ -185,9 +200,12 @@ Regra crítica e inegociável: "weakest_sentence" tem de ser uma cópia EXATA de
       percentile_label: percentileLabel,
     }
 
+    // input_text já não é preciso depois daqui, só o resultado já calculado
+    // é consultado a partir deste ponto (ver get-portfolio-audit). Limpar
+    // agora em vez de guardar o CV completo indefinidamente.
     const { error: updateError } = await supabase
       .from('portfolio_audits')
-      .update({ status: 'done', result })
+      .update({ status: 'done', result, input_text: '' })
       .eq('id', auditId)
 
     if (updateError) throw updateError

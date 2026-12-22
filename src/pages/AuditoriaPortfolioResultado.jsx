@@ -8,10 +8,10 @@ import './AuditoriaPortfolioResultado.css'
 export default function AuditoriaPortfolioResultado() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, loading: authLoading } = useAuth()
+  const { user, loading: authLoading, signOut } = useAuth()
   const auditId = new URLSearchParams(location.search).get('id')
 
-  // loading | not_ready | already_claimed | email_mismatch | error | ready
+  // loading | not_ready | audit_not_found | already_claimed | email_mismatch | error | ready
   const [state, setState] = useState('loading')
   const [result, setResult] = useState(null)
   const fetchedRef = useRef(false)
@@ -63,6 +63,8 @@ export default function AuditoriaPortfolioResultado() {
 
   function stateForError(code) {
     if (code === 'not_ready') return 'not_ready'
+    if (code === 'audit_not_found') return 'audit_not_found'
+    if (code === 'invalid_audit_id') return 'audit_not_found'
     if (code === 'already_claimed') return 'already_claimed'
     if (code === 'email_mismatch') return 'email_mismatch'
     return 'error'
@@ -107,6 +109,12 @@ export default function AuditoriaPortfolioResultado() {
           </div>
         )}
 
+        {state === 'audit_not_found' && (
+          <div className="apr-state">
+            <p>Não encontrámos esta análise.</p>
+          </div>
+        )}
+
         {state === 'already_claimed' && (
           <div className="apr-state">
             <p>Esta análise já está associada a outra conta.</p>
@@ -116,12 +124,20 @@ export default function AuditoriaPortfolioResultado() {
         {state === 'email_mismatch' && (
           <div className="apr-state">
             <p>Esta análise foi feita com outro email. Inicia sessão com o email que usaste no formulário para a veres.</p>
-            <a
+            <button
+              type="button"
               className="apr-link-alt"
-              href={'/login?next=' + encodeURIComponent(location.pathname + location.search)}
+              onClick={async () => {
+                // A sessão atual (com o email errado) tem de terminar antes de
+                // navegar para o login, senão o Login.jsx vê sessão ativa e
+                // redireciona logo de volta para aqui, repetindo o mesmo erro
+                // sem nunca mostrar o formulário para trocar de conta.
+                await signOut()
+                window.location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search)
+              }}
             >
               Iniciar sessão com outro email
-            </a>
+            </button>
           </div>
         )}
 

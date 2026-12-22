@@ -58,10 +58,16 @@
 .apr-link-alt {
   display: block;
   margin-top: 14px;
+  background: none;
+  border: none;
+  padding: 0;
+  width: 100%;
+  font-family: inherit;
   color: #93c5fd;
   font-size: 13px;
   font-weight: 600;
   text-decoration: underline;
+  cursor: pointer;
 }
 
 .apr-seal {

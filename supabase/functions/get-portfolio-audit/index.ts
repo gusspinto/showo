@@ -19,7 +19,8 @@ Deno.serve(async (req) => {
     }
 
     const { auditId } = await req.json()
-    if (typeof auditId !== 'string' || !auditId) {
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    if (typeof auditId !== 'string' || !UUID_RE.test(auditId)) {
       return new Response(JSON.stringify({ error: 'invalid_audit_id' }), {
         status: 400, headers: { ...cors, 'Content-Type': 'application/json' },
       })
@@ -33,7 +34,7 @@ Deno.serve(async (req) => {
 
     if (fetchError) throw fetchError
     if (!audit) {
-      return new Response(JSON.stringify({ error: 'not_ready' }), {
+      return new Response(JSON.stringify({ error: 'audit_not_found' }), {
         status: 404, headers: { ...cors, 'Content-Type': 'application/json' },
       })
     }

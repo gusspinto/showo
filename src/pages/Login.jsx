@@ -77,6 +77,14 @@ export default function Login() {
     if (user) navigate(nextPath ?? '/dashboard', { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
+
+  // Guardado em localStorage para o botão do Google (OAuth sai e volta a
+  // /welcome, perdendo a query string desta página) conseguir voltar ao
+  // mesmo ?next depois de autenticar — mesmo padrão do Register.jsx.
+  useEffect(() => {
+    if (nextPath) localStorage.setItem('showo_post_auth_next', nextPath)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextPath])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -421,7 +429,7 @@ export default function Login() {
 
           <p style={{ textAlign: 'center', color: C.muted, fontSize: 14, marginTop: 24 }}>
             Não tens conta?{' '}
-            <Link to="/register" style={{ color: C.blue, textDecoration: 'none', fontWeight: 500 }}>Regista-te</Link>
+            <Link to={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : '/register'} style={{ color: C.blue, textDecoration: 'none', fontWeight: 500 }}>Regista-te</Link>
           </p>
           </>
           )}

@@ -141,6 +141,14 @@ export default function Register() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
+  // Guardado em localStorage (não só na URL) para sobreviver à confirmação
+  // de email por outro separador/dispositivo e ao vaivém do OAuth do Google
+  // — /welcome lê e limpa esta chave assim que o fluxo normal dela termina.
+  useEffect(() => {
+    if (nextPath) localStorage.setItem('showo_post_auth_next', nextPath)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextPath])
+
   // Detect context to skip role selection
   const params = new URLSearchParams(location.search)
   const professorCodeParam = params.get('professor_code') ?? ''
@@ -1103,7 +1111,7 @@ export default function Register() {
 
           <p style={{ textAlign: 'center', color: C.muted, fontSize: 14, marginTop: 24 }}>
             Já tens conta?{' '}
-            <Link to="/login" style={{ color: C.blue, textDecoration: 'none', fontWeight: 700 }}>Entrar</Link>
+            <Link to={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'} style={{ color: C.blue, textDecoration: 'none', fontWeight: 700 }}>Entrar</Link>
           </p>
         </div>
       </div>

@@ -113,7 +113,7 @@ export default function AuditoriaPortfolio() {
       }
       const extracted = full.trim()
       if (!extracted) {
-        setPdfError('Não foi possível extrair texto deste PDF. Pode ser uma imagem digitalizada — cola o texto manualmente.')
+        setPdfError('Não foi possível extrair texto deste PDF. Pode ser uma imagem digitalizada, cola o texto manualmente.')
         return
       }
       setText(extracted)
@@ -267,8 +267,11 @@ export default function AuditoriaPortfolio() {
               </label>
             </div>
             {pdfError && <p className="ap-error">{pdfError}</p>}
+            <p className="ap-privacy-note">
+              Os teus dados são usados só para gerar esta análise e são apagados ao fim de pouco tempo.
+            </p>
             <button type="submit" className="ap-submit" disabled={pdfLoading}>
-              Quero a minha análise antes que fecha
+              Quero a minha análise antes que feche
             </button>
             {errorMsg && <p className="ap-error">{errorMsg}</p>}
           </form>
