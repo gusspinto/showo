@@ -15,8 +15,7 @@ create table if not exists public.portfolio_audits (
   created_at timestamptz not null default now()
 );
 
-create index if not exists portfolio_audits_email_idx
-  on public.portfolio_audits (email);
+alter table public.portfolio_audits add constraint portfolio_audits_email_key unique (email);
 
 alter table public.portfolio_audits enable row level security;
 
