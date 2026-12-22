@@ -1,0 +1,232 @@
+.ap-page {
+  min-height: 100vh;
+  background: #1C2333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.ap-card {
+  max-width: 520px;
+  width: 100%;
+  background: #242c42;
+  border-radius: 16px;
+  padding: 36px 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.ap-logo {
+  display: block;
+  margin: 0 auto 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.ap-eyebrow {
+  color: #f87171;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+  margin: 0 0 10px;
+}
+
+.ap-title {
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 12px;
+  line-height: 1.25;
+}
+
+.ap-subtitle {
+  color: #a4acc2;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  margin: 0 0 24px;
+}
+
+.ap-timer {
+  color: #93c5fd;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 12px;
+  letter-spacing: 0.02em;
+}
+
+.ap-timer-urgent {
+  color: #f87171;
+  font-size: 15px;
+  animation: ap-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ap-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.ap-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ap-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1C2333;
+  border: 1px solid #39425c;
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: #fff;
+  font-size: 14px;
+}
+
+.ap-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #1C2333;
+  border: 1px solid #39425c;
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: #fff;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 140px;
+}
+
+.ap-input:focus,
+.ap-textarea:focus {
+  outline: none;
+  border-color: #3B82F6;
+}
+
+.ap-pdf-row {
+  display: flex;
+  justify-content: center;
+}
+
+.ap-pdf-label {
+  color: #93c5fd;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.ap-pdf-input {
+  display: block;
+  margin: 8px auto 0;
+  color: #a4acc2;
+  font-size: 12px;
+  max-width: 100%;
+}
+
+.ap-submit {
+  background: #3B82F6;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ap-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ap-error {
+  color: #f87171;
+  font-size: 12px;
+  text-align: center;
+  margin: 0;
+}
+
+.ap-success,
+.ap-already-used {
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid #3B82F6;
+  border-radius: 8px;
+  padding: 14px;
+  color: #93c5fd;
+  font-size: 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ap-success-main {
+  margin: 0;
+}
+
+.ap-cta-now {
+  background: #3B82F6;
+  color: #fff;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ap-verifying {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #93c5fd;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 16px 0;
+}
+
+.ap-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(147, 197, 253, 0.3);
+  border-top-color: #93c5fd;
+  border-radius: 50%;
+  animation: ap-spin 0.7s linear infinite;
+}
+
+@keyframes ap-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ap-expired {
+  text-align: center;
+}
+
+.ap-expired p {
+  color: #a4acc2;
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.ap-recheck {
+  background: transparent;
+  border: 1px solid #3B82F6;
+  color: #93c5fd;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .ap-card {
+    padding: 28px 18px;
+  }
+}
