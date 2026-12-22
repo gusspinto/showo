@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
 
     const { data: audit, error: fetchError } = await supabase
       .from('portfolio_audits')
-      .select('id, status, result, claimed_by')
+      .select('id, status, result, claimed_by, email')
       .eq('id', auditId)
       .maybeSingle()
 
@@ -41,6 +41,15 @@ Deno.serve(async (req) => {
     if (audit.status !== 'done') {
       return new Response(JSON.stringify({ error: 'not_ready' }), {
         status: 409, headers: { ...cors, 'Content-Type': 'application/json' },
+      })
+    }
+
+    // Só a conta cujo email bate com o email da submissão original pode
+    // reclamar ou ler esta auditoria, independentemente de já estar
+    // reclamada ou não (ver task-4-fix2-report.md).
+    if (user.email?.toLowerCase() !== audit.email?.toLowerCase()) {
+      return new Response(JSON.stringify({ error: 'email_mismatch' }), {
+        status: 403, headers: { ...cors, 'Content-Type': 'application/json' },
       })
     }
 
