@@ -2,9 +2,12 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 /* ══════════════════════════════════════════════════════════════════════════
    CAMPANHA "GTA VI", 2º EMAIL (07/12, reescrito a 18/12). Envio único, não
-   é cron. Mesmo público do 1º email (24/11, send-campaign-gta-giveaway):
-   todos os utilizadores com email real, excluindo contas internas e quem
-   fez opt-out de campanhas.
+   é cron. Público (alargado a 18/12, pedido do Gustavo): TODOS os
+   utilizadores atuais com email real, excluindo contas internas e quem
+   fez opt-out de campanhas, já não só quem recebeu o 1º email de 24/11.
+   O filtro antigo (`receivedFirst`) deixava de fora qualquer conta criada
+   depois de 24/11, 811 pessoas nunca tocadas por esta campanha, confirmado
+   por query direta antes de alargar.
 
    Decisão (Gustavo, 07/12): nada de "pagar para ter mais hipóteses". Em
    Portugal isso é jogo de fortuna e azar pago (DL 422/89), precisa de
@@ -46,7 +49,6 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const FROM = 'Showo <hello@showo.pt>'
 const APP = 'https://showo.pt'
 const EMAIL_TYPE = 'campaign_gta_giveaway_2'
-const PREV_EMAIL_TYPE = 'campaign_gta_giveaway'
 const INTERNAL_EMAILS = new Set(['guspintobusiness@gmail.com', 'brunosilva.smd@gmail.com'])
 const DRAW_DATE_LABEL = '29 de dezembro'
 const CRITERIA_TEXT = 'projeto mais completo e com a melhor narrativa no diário'
@@ -256,7 +258,7 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const MAX_SENT_PER_RUN = 20
+      const MAX_SENT_PER_RUN = 100
 
       // Mesma dedup com paginação explícita das outras campanhas (o Max
       // Rows do projeto ignora .limit() maior, ver lição de 27/11).
@@ -275,9 +277,8 @@ Deno.serve(async (req) => {
       }
 
       console.log('[gta-campaign-2] a carregar dedup...')
-      const receivedFirst = await loadUserIdSet(PREV_EMAIL_TYPE)
       const alreadySentSecond = await loadUserIdSet(EMAIL_TYPE)
-      console.log(`[gta-campaign-2] dedup carregado: receivedFirst=${receivedFirst.size} alreadySentSecond=${alreadySentSecond.size}`)
+      console.log(`[gta-campaign-2] dedup carregado: alreadySentSecond=${alreadySentSecond.size}`)
 
       let page = 1
       const perPage = 200
@@ -303,7 +304,6 @@ Deno.serve(async (req) => {
             if (sent >= MAX_SENT_PER_RUN) break outer
             if (!u.email) continue
             if (INTERNAL_EMAILS.has(u.email)) { skipped++; continue }
-            if (!receivedFirst.has(u.id)) { skipped++; continue }
             if (alreadySentSecond.has(u.id)) { skipped++; continue }
             const profile = profileMap.get(u.id)
             if (profile?.is_admin) { skipped++; continue }

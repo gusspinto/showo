@@ -1,0 +1,247 @@
+.ap-page {
+  min-height: 100vh;
+  background: var(--color-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.ap-card {
+  max-width: 520px;
+  width: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 36px 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.ap-logo {
+  display: block;
+  margin: 0 auto 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.ap-eyebrow {
+  color: #f87171;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+  margin: 0 0 10px;
+}
+
+.ap-title {
+  color: var(--color-text);
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 12px;
+  line-height: 1.25;
+}
+
+.ap-subtitle {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  margin: 0 0 24px;
+}
+
+.ap-timer {
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 12px;
+  letter-spacing: 0.02em;
+}
+
+.ap-timer-urgent {
+  color: #f87171;
+  font-size: 15px;
+  animation: ap-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ap-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.ap-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ap-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  font-size: 14px;
+}
+
+.ap-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: var(--color-text);
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 140px;
+}
+
+.ap-input::placeholder,
+.ap-textarea::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.ap-input:focus,
+.ap-textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.ap-pdf-row {
+  display: flex;
+  justify-content: center;
+}
+
+.ap-pdf-label {
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.ap-pdf-input {
+  display: block;
+  box-sizing: border-box;
+  margin: 8px auto 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.ap-submit {
+  background: var(--color-primary);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ap-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ap-error {
+  color: #f87171;
+  font-size: 12px;
+  text-align: center;
+  margin: 0;
+}
+
+.ap-privacy-note {
+  color: var(--color-text-tertiary);
+  font-size: 11.5px;
+  text-align: center;
+  margin: -4px 0 0;
+}
+
+.ap-success,
+.ap-already-used {
+  background: var(--color-primary-subtle);
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  padding: 14px;
+  color: var(--color-primary);
+  font-size: 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ap-success-main {
+  margin: 0;
+}
+
+.ap-cta-now {
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ap-verifying {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 16px 0;
+}
+
+.ap-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(147, 197, 253, 0.3);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: ap-spin 0.7s linear infinite;
+}
+
+@keyframes ap-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ap-expired {
+  text-align: center;
+}
+
+.ap-expired p {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.ap-recheck {
+  background: transparent;
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary);
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .ap-card {
+    padding: 28px 18px;
+  }
+}

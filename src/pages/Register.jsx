@@ -137,9 +137,26 @@ export default function Register() {
   // true assim que o registo começa, e o guard ignora o user a partir daí.
   const hasStartedSignup = useRef(false)
   useEffect(() => {
-    if (user && !hasStartedSignup.current) navigate(nextPath ?? '/dashboard', { replace: true })
+    if (user && !hasStartedSignup.current) {
+      // Este caminho não passa por /welcome, por isso ninguém mais limpa
+      // a chave guardada abaixo — se não limparmos aqui, fica a apontar
+      // para um destino já sem relação numa próxima visita sem next.
+      try { localStorage.removeItem('showo_post_auth_next') } catch { /* ignore */ }
+      navigate(nextPath ?? '/dashboard', { replace: true })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
+
+  // Guardado em localStorage (não só na URL) para sobreviver à confirmação
+  // de email por outro separador do MESMO browser e ao vaivém do OAuth do
+  // Google — /welcome lê e limpa esta chave assim que o fluxo normal dela
+  // termina. Não sobrevive a um separador/dispositivo diferente, só não
+  // precisa de URL para o fazer no mesmo.
+  useEffect(() => {
+    if (nextPath) localStorage.setItem('showo_post_auth_next', nextPath)
+    else localStorage.removeItem('showo_post_auth_next')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextPath])
 
   // Detect context to skip role selection
   const params = new URLSearchParams(location.search)
@@ -1103,7 +1120,7 @@ export default function Register() {
 
           <p style={{ textAlign: 'center', color: C.muted, fontSize: 14, marginTop: 24 }}>
             Já tens conta?{' '}
-            <Link to="/login" style={{ color: C.blue, textDecoration: 'none', fontWeight: 700 }}>Entrar</Link>
+            <Link to={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'} style={{ color: C.blue, textDecoration: 'none', fontWeight: 700 }}>Entrar</Link>
           </p>
         </div>
       </div>
