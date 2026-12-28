@@ -11,19 +11,19 @@ import './HomeProblems.css'
 const AUDIENCES = [
   {
     id: 'prof',
-    label: 'Professores',
+    label: 'Profissionais',
     items: [
       {
-        problem: 'Acompanhar trinta projetos de PAP em paralelo e não saber quem está a avançar.',
-        solution: 'Cada aluno tem o projeto num único sítio, com progresso visível e o teu feedback junto dele.',
+        problem: 'Ter anos de experiência e nada organizado para mostrar numa entrevista.',
+        solution: 'Cada projeto do teu percurso fica estruturado num portefólio só teu.',
       },
       {
-        problem: 'Validar um projeto só no fim, quando já não há tempo para corrigir.',
-        solution: 'Acompanhas o projeto semana a semana e corriges a tempo, antes da entrega.',
+        problem: 'Um currículo que resume cargos, mas não mostra o que fizeste de verdade.',
+        solution: 'Ligas o trabalho real a cada competência, não só uma lista de palavras.',
       },
       {
-        problem: 'Avaliar sem critérios comuns, com cada aluno a entregar num formato diferente.',
-        solution: 'Um portefólio com a mesma estrutura para todos, pronto para validares e apresentares.',
+        problem: 'Mudar de emprego e perceber que não há nada pronto para enviar.',
+        solution: 'Um link único, sempre atualizado, pronto a partilhar quando precisares.',
       },
     ],
   },
